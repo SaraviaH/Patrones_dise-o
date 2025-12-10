@@ -1,0 +1,252 @@
+/* Admin Panel CSS Enhancements */
+    
+ /* frontend/Assests/panel_ADMINISTRADOR.css */
+        :root {
+            --primary-color: #3498db;
+            --secondary-color: #2c3e50;
+            --success-color: #2ecc71;
+            --danger-color: #e74c3c;
+            --warning-color: #f39c12;
+            --info-color: #1abc9c;
+            --light-color: #ecf0f1;
+            --dark-color: #34495e;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        #sidebar {
+            width: 280px;
+            background: linear-gradient(to bottom, var(--secondary-color), #1a2530);
+            color: white;
+            box-shadow: 3px 0 15px rgba(0, 0, 0, 0.2);
+            position: relative;
+            z-index: 10;
+        }
+
+        .profile-img {
+            width: 100px;
+            height: 100px;
+            object-fit: cover;
+            border: 3px solid var(--primary-color);
+            box-shadow: 0 0 15px rgba(52, 152, 219, 0.5);
+        }
+
+        .status-message {
+            background-color: #fcebeb;
+            border: 1px solid var(--danger-color);
+        }
+        
+        .dashboard-container {
+            display: flex;
+            width: 100%;
+            overflow: hidden;
+        }
+        
+        .card-module {
+            transition: all 0.3s ease;
+            cursor: pointer;
+            height: 100%;
+            border: none;
+            border-radius: 15px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .card-module::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 5px;
+            background: linear-gradient(to right, var(--primary-color), var(--info-color));
+        }
+        
+        .card-module:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.2);
+        }
+        
+        .module-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            display: inline-block;
+            transition: transform 0.3s ease;
+        }
+        
+        .card-module:hover .module-icon {
+            transform: scale(1.2) rotate(5deg);
+        }
+        
+        .nav-btn {
+            transition: all 0.3s ease;
+            border-radius: 8px;
+            padding: 12px 15px;
+            margin-bottom: 8px;
+            border: none;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .nav-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s;
+        }
+        
+        .nav-btn:hover::before {
+            left: 100%;
+        }
+        
+        .nav-btn:hover {
+            transform: translateX(5px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(to right, var(--primary-color), #2980b9);
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(to right, #7f8c8d, #95a5a6);
+        }
+        
+        .btn-success {
+            background: linear-gradient(to right, var(--success-color), #27ae60);
+        }
+        
+        .btn-info {
+            background: linear-gradient(to right, var(--info-color), #16a085);
+        }
+        
+        .btn-warning {
+            background: linear-gradient(to right, var(--warning-color), #e67e22);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(to right, var(--danger-color), #c0392b);
+        }
+        
+        #main-content {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px 0 0 20px;
+            margin: 20px 20px 20px 0;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.1);
+            overflow-y: auto;
+        }
+        
+        #welcome-header {
+            background: linear-gradient(135deg, var(--primary-color), var(--info-color));
+            color: white;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .user-details {
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+        }
+        
+        .status-badge {
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+        
+        .status-active {
+            background: linear-gradient(to right, var(--success-color), #27ae60);
+            color: white;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-inactive {
+            background: linear-gradient(to right, var(--danger-color), #c0392b);
+            color: white;
+        }
+        
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(46, 204, 113, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(46, 204, 113, 0);
+            }
+        }
+        
+        .module-users {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+        }
+        
+        .module-envios {
+            background: linear-gradient(135deg, #2ecc71, #27ae60);
+            color: white;
+        }
+        
+        .module-flota {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+        }
+        
+        .module-logistica {
+            background: linear-gradient(135deg, #f39c12, #e67e22);
+            color: white;
+        }
+        
+        .module-tarifas {
+            background: linear-gradient(135deg, #9b59b6, #8e44ad);
+            color: white;
+        }
+        
+        .module-reportes {
+            background: linear-gradient(135deg, #1abc9c, #16a085);
+            color: white;
+        }
+        
+        .card-title {
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+        
+        .card-text {
+            opacity: 0.9;
+            font-size: 0.9rem;
+        }
+        
+        #logout-btn {
+            background: linear-gradient(to right, var(--danger-color), #c0392b);
+            border: none;
+            border-radius: 8px;
+            padding: 10px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        
+        #logout-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(231, 76, 60, 0.4);
+        }
+        
+        .user-role-badge {
+            background: linear-gradient(to right, var(--info-color), #16a085);
+            color: white;
+            padding: 3px 10px;
+            border-radius: 15px;
+            font-size: 0.8rem;
+        }

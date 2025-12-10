@@ -1,0 +1,1031 @@
+ <!-- no funciona-->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor Logístico con Flota y Tráfico</title>
+    <!-- Carga de Tailwind CSS para un diseño moderno y responsive -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Carga de Leaflet y Leaflet Routing Machine -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.js"></script>
+
+    <style>
+        /* Estilos personalizados para la aplicación */
+        #mapa-leaflet {
+            height: 60vh;
+            min-height: 400px;
+            z-index: 10;
+        }
+        .leaflet-routing-container {
+            /* Ocultar el panel de instrucciones de ruteo, ahora es un componente interno */
+            display: none; 
+        }
+        .marker-icon {
+            /* Estilo para los iconos de los marcadores (puntos de entrega) */
+            background-color: #ef4444; /* Rojo Tailwind */
+            border: 2px solid #b91c1c;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            text-align: center;
+            line-height: 20px;
+            font-size: 10px;
+            font-weight: bold;
+            color: white;
+            opacity: 0.8;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
+            transition: all 0.2s ease-in-out;
+        }
+        .marker-icon-almacen {
+            background-color: #22c55e; /* Verde Tailwind */
+            border: 2px solid #15803d;
+            border-radius: 8px; /* Cuadrado redondeado */
+            line-height: 22px;
+            font-size: 12px;
+            width: 30px;
+            height: 30px;
+        }
+        .modal {
+            transition: opacity 0.3s ease-in-out;
+        }
+        .modal.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+
+    <div class="container mx-auto p-4 md:p-8">
+        <h1 class="text-3xl font-bold mb-6 text-gray-800 border-b pb-2">
+            Simulador: Gestión Logística Dinámica (Flota, Tráfico y Rutas)
+        </h1>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+
+            <!-- Panel de Gestión (Sidebar) -->
+            <div class="lg:col-span-1 space-y-6">
+                
+                <!-- Gestión de Rutas y Tráfico -->
+                <div class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-blue-600">
+                    <h2 class="text-xl font-semibold mb-4 text-blue-600">1. Definir Ruta Base</h2>
+                    <form id="form-nueva-ruta" class="space-y-4">
+                        <div>
+                            <label for="origen-ruta" class="block text-sm font-medium text-gray-700">Zona Origen</label>
+                            <select id="origen-ruta" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border bg-white"></select>
+                        </div>
+                        <div>
+                            <label for="destino-ruta" class="block text-sm font-medium text-gray-700">Zona Destino</label>
+                            <select id="destino-ruta" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border bg-white"></select>
+                        </div>
+
+                        <button type="submit" class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-150 ease-in-out">
+                            Calcular y Guardar Ruta (Base)
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Actualización de Tráfico (TRAFICO_TIEMPO_REAL) -->
+                <div class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-yellow-500">
+                    <h2 class="text-xl font-semibold mb-4 text-yellow-700">2. Aplicar Tráfico Real</h2>
+                    <form id="form-aplicar-trafico" class="space-y-4">
+                        <div>
+                            <label for="ruta-trafico" class="block text-sm font-medium text-gray-700">Ruta a Actualizar</label>
+                            <select id="ruta-trafico" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-yellow-500 focus:ring-yellow-500 p-2 border bg-white"></select>
+                        </div>
+                        <div>
+                            <label for="estado-trafico" class="block text-sm font-medium text-gray-700">Estado de Tráfico</label>
+                            <select id="estado-trafico" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-yellow-500 focus:ring-yellow-500 p-2 border bg-white">
+                                <!-- Se llenará con ESTADOS_TRAFICO -->
+                            </select>
+                        </div>
+
+                        <button type="submit" class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-yellow-600 hover:bg-yellow-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-500 transition duration-150 ease-in-out">
+                            Guardar Tráfico (Calcula Peso)
+                        </button>
+                    </form>
+                </div>
+                
+                <!-- Gestión de Combustible (PRECIO_COMBUSTIBLE) -->
+                <div class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-green-600">
+                    <h2 class="text-xl font-semibold mb-4 text-green-700">3. Precio de Combustible</h2>
+                    <div class="flex items-center justify-between">
+                        <label for="precio-litro" class="block text-sm font-medium text-gray-700">Precio por Litro (Soles)</label>
+                        <span id="precio-actual" class="font-bold text-lg text-green-600">S/ 5.50</span>
+                    </div>
+                    <input type="number" step="0.01" id="precio-litro" value="5.50" 
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500 p-2 border" 
+                        onchange="actualizarPrecioCombustible(this.value)">
+                </div>
+
+            </div>
+            
+            <!-- Panel Central (Mapa y Listas) -->
+            <div class="lg:col-span-3 space-y-6">
+                
+                <!-- Mapa -->
+                <div class="bg-white p-4 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-semibold mb-2 text-gray-800">Mapa de Zonas y Rutas</h2>
+                    <div id="mapa-leaflet" class="rounded-lg shadow-inner"></div>
+                    <p class="text-xs mt-2 text-gray-500">
+                        Haga clic en el mapa para obtener coordenadas.
+                    </p>
+                </div>
+                
+                <!-- PANELES DE DATOS -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Lista de Rutas (RUTAS) -->
+                    <div class="bg-white p-6 rounded-xl shadow-lg lg:col-span-2">
+                        <h2 class="text-xl font-semibold mb-4 text-gray-800">
+                            Rutas Registradas (RUTAS)
+                        </h2>
+                        <div id="lista-rutas" class="mt-4 space-y-3 max-h-56 overflow-y-auto border-t pt-3">
+                            <p class="text-sm text-gray-500">No hay rutas guardadas.</p>
+                        </div>
+                    </div>
+
+                    <!-- Rutas Calculadas (RUTAS_CALCULADAS) -->
+                    <div class="bg-white p-6 rounded-xl shadow-lg">
+                        <h2 class="text-xl font-semibold mb-4 text-gray-800">
+                            Rutas Optimizadas (RUTAS_CALCULADAS)
+                        </h2>
+                        <div id="rutas-calculadas-list" class="mt-4 space-y-3 max-h-56 overflow-y-auto border-t pt-3">
+                            <p class="text-sm text-gray-500">No hay rutas calculadas.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Lista de Zonas y Flota -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Flota: Vehículos -->
+                    <div class="bg-white p-6 rounded-xl shadow-lg">
+                        <h2 class="text-xl font-semibold mb-4 text-gray-800">
+                            Flota (VEHÍCULOS)
+                        </h2>
+                        <div id="lista-vehiculos" class="space-y-3 max-h-56 overflow-y-auto">
+                            <p class="text-sm text-gray-500">Cargando vehículos...</p>
+                        </div>
+                    </div>
+
+                    <!-- Conductores -->
+                    <div class="bg-white p-6 rounded-xl shadow-lg">
+                        <h2 class="text-xl font-semibold mb-4 text-gray-800">
+                            Personal (CONDUCTORES)
+                        </h2>
+                        <div id="lista-conductores" class="space-y-3 max-h-56 overflow-y-auto">
+                            <p class="text-sm text-gray-500">Cargando conductores...</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Lista de Zonas -->
+                    <div class="bg-white p-6 rounded-xl shadow-lg">
+                        <h2 class="text-xl font-semibold mb-4 text-gray-800">
+                            Zonas (PUNTOS)
+                        </h2>
+                        <div id="lista-zonas" class="space-y-3 max-h-56 overflow-y-auto">
+                            <p class="text-sm text-gray-500">Cargando puntos...</p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+            
+        </div>
+    </div>
+    
+    <!-- Modal de Simulación (Oculto por defecto) -->
+    <div id="modal-simulacion" class="modal fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center p-4 hidden">
+        <div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-md">
+            <h3 class="text-2xl font-bold mb-4 text-blue-700">Simular Ruta Optimizada</h3>
+            <p id="simulacion-ruta-info" class="text-sm text-gray-600 mb-4"></p>
+            
+            <form id="form-simulacion" class="space-y-4">
+                <input type="hidden" id="simulacion-ruta-id">
+                
+                <div>
+                    <label for="vehiculo-simulacion" class="block text-sm font-medium text-gray-700">Seleccionar Vehículo</label>
+                    <select id="vehiculo-simulacion" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border bg-white"></select>
+                    <p class="text-xs text-gray-500 mt-1">El consumo y capacidad se tomarán de este vehículo.</p>
+                </div>
+
+                <div>
+                    <label for="peso-envio" class="block text-sm font-medium text-gray-700">Peso del Envío (KG)</label>
+                    <input type="number" step="1" id="peso-envio" required value="200"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border">
+                </div>
+
+                <div class="flex justify-end space-x-3">
+                    <button type="button" onclick="cerrarModalSimulacion()" class="py-2 px-4 rounded-md text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-100 transition">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="py-2 px-4 rounded-md text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition">
+                        Calcular Ruta
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <script>
+        // ----------------------------------------------------
+        // SIMULACIÓN DE LA BASE DE DATOS
+        // ----------------------------------------------------
+        let zonasDB = [
+            { ID: 1, NOMBRE: 'Almacén Central Lima', CODIGO: 'ALM01', TIPO: 'ALMACEN', LATITUD: -12.0833, LONGITUD: -77.0218, ACTIVO: true }, // La Victoria
+            { ID: 2, NOMBRE: 'Punto de Entrega Miraflores', CODIGO: 'ENT01', TIPO: 'ENTREGA', LATITUD: -12.1219, LONGITUD: -77.0298, ACTIVO: true }, // Miraflores
+            { ID: 3, NOMBRE: 'Punto de Entrega Callao', CODIGO: 'ENT02', TIPO: 'ENTREGA', LATITUD: -12.0628, LONGITUD: -77.1000, ACTIVO: true } // Callao
+        ];
+        
+        let rutasDB = []; // RUTAS
+        
+        // ESTADOS_TRAFICO (Constante)
+        const estadosTraficoDB = [
+            { ID: 1, NOMBRE: 'FLUIDO', FACTOR_MULTIPLICADOR: 1.0, ICONO: '🟢' },
+            { ID: 2, NOMBRE: 'MODERADO', FACTOR_MULTIPLICADOR: 1.5, ICONO: '🟡' },
+            { ID: 3, NOMBRE: 'CONGESTIONADO', FACTOR_MULTIPLICADOR: 3.0, ICONO: '🔴' }
+        ];
+
+        // TIPOS_VEHICULO (Constante)
+        const tiposVehiculoDB = [
+            { ID: 1, NOMBRE: 'Motocicleta', CAPACIDAD_MAX_KG: 30.00, CONSUMO_LITROS_KM: 0.025, ACTIVO: true },
+            { ID: 2, NOMBRE: 'Camioneta', CAPACIDAD_MAX_KG: 500.00, CONSUMO_LITROS_KM: 0.090, ACTIVO: true },
+            { ID: 3, NOMBRE: 'Camión', CAPACIDAD_MAX_KG: 1500.00, CONSUMO_LITROS_KM: 0.150, ACTIVO: true }
+        ];
+
+        let vehiculosDB = [ // VEHICULOS
+            { ID: 1, TIPO_VEHICULO_ID: 2, PLACA: 'ABC-123', MARCA: 'Toyota', MODELO: 'Hilux', ESTADO: 'DISPONIBLE', ACTIVO: true },
+            { ID: 2, TIPO_VEHICULO_ID: 3, PLACA: 'DEF-456', MARCA: 'Volvo', MODELO: 'FH', ESTADO: 'EN_RUTA', ACTIVO: true },
+            { ID: 3, TIPO_VEHICULO_ID: 1, PLACA: 'GHI-789', MARCA: 'Honda', MODELO: 'CB190', ESTADO: 'DISPONIBLE', ACTIVO: true }
+        ];
+
+        let conductoresDB = [ // CONDUCTORES (Simulación de personal)
+            { ID: 1, USUARIO_ID: 101, VEHICULO_ID: 1, LICENCIA: 'A1-2025', ESTADO: 'DISPONIBLE', CALIFICACION: 4.80, TOTAL_ENTREGAS: 150 },
+            { ID: 2, USUARIO_ID: 102, VEHICULO_ID: 2, LICENCIA: 'B2-2024', ESTADO: 'EN_RUTA', CALIFICACION: 5.00, TOTAL_ENTREGAS: 50 },
+            { ID: 3, USUARIO_ID: 103, VEHICULO_ID: null, LICENCIA: 'A1-2023', ESTADO: 'DESCANSO', CALIFICACION: 4.50, TOTAL_ENTREGAS: 300 }
+        ];
+
+        let traficoTiempoRealDB = []; // TRAFICO_TIEMPO_REAL
+        let rutasCalculadasDB = []; // RUTAS_CALCULADAS
+        // ENVIOS: Usamos uno simplificado para la simulación
+        let enviosDB = [{ ID: 1, NOMBRE: 'Envío Único de Prueba', PESO_KG: 200, RUTA_CALCULADA_ID: null }]; 
+        let precioCombustibleDB = [{ ID: 1, PRECIO_POR_LITRO: 5.50, FECHA_VIGENCIA: new Date().toISOString().split('T')[0] }]; // PRECIO_COMBUSTIBLE
+        
+        // IDs para simular el auto-incremento
+        let nextZonaID = 4; 
+        let nextRutaID = 1;
+        let nextTraficoID = 1;
+        let nextRutaCalculadaID = 1;
+        let nextVehiculoID = 4;
+
+        // ----------------------------------------------------
+        // CONFIGURACIÓN DEL MAPA
+        // ----------------------------------------------------
+        let map;
+        let marcadores = {}; 
+        let routingControl; 
+        const LIMA_CENTRO = [-12.0464, -77.0428]; 
+
+        function inicializarMapa() {
+            map = L.map('mapa-leaflet').setView(LIMA_CENTRO, 12);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+
+            routingControl = L.Routing.control({
+                waypoints: [],
+                routeWhileDragging: false,
+                show: false, 
+                addWaypoints: false,
+                language: 'es',
+                createMarker: function() { return null; }
+            }).addTo(map);
+
+            map.on('click', function(e) {
+                document.getElementById('latitud-zona').value = e.latlng.lat.toFixed(6);
+                document.getElementById('longitud-zona').value = e.latlng.lng.toFixed(6);
+                mostrarAlerta('Coordenadas capturadas', `Lat: ${e.latlng.lat.toFixed(6)}, Lng: ${e.latlng.lng.toFixed(6)}`, 'success', 1500);
+            });
+
+            // Inicializar todas las listas y el mapa
+            renderizarListaYMapa();
+            renderizarSelectoresRuta();
+            renderizarSelectoresTrafico();
+            renderizarListaRutas();
+            renderizarRutasCalculadas();
+            renderizarListaVehiculos();
+            renderizarListaConductores();
+            actualizarUIPrecioCombustible();
+        }
+        
+        window.onload = inicializarMapa;
+
+        // ----------------------------------------------------
+        // UTILIDADES GENERALES
+        // ----------------------------------------------------
+
+        function obtenerZonaPorId(id) {
+            return zonasDB.find(z => z.ID === id);
+        }
+
+        function obtenerRutaPorId(id) {
+            return rutasDB.find(r => r.ID === id);
+        }
+
+        function obtenerEstadoTraficoPorId(id) {
+            return estadosTraficoDB.find(e => e.ID === id);
+        }
+
+        function obtenerTraficoTiempoRealPorRutaId(rutaId) {
+            return traficoTiempoRealDB.find(t => t.RUTA_ID === rutaId);
+        }
+
+        function obtenerTipoVehiculoPorId(id) {
+            return tiposVehiculoDB.find(t => t.ID === id);
+        }
+
+        function obtenerVehiculoPorId(id) {
+            return vehiculosDB.find(v => v.ID === id);
+        }
+
+        function obtenerConductorPorVehiculoId(vehiculoId) {
+            return conductoresDB.find(c => c.VEHICULO_ID === vehiculoId);
+        }
+
+        function actualizarPrecioCombustible(nuevoPrecio) {
+            const precio = parseFloat(nuevoPrecio);
+            if (isNaN(precio) || precio <= 0) {
+                 mostrarAlerta('Error', 'Precio de combustible inválido.', 'error');
+                 document.getElementById('precio-litro').value = precioCombustibleDB[0].PRECIO_POR_LITRO.toFixed(2);
+                 return;
+            }
+            precioCombustibleDB[0].PRECIO_POR_LITRO = precio;
+            precioCombustibleDB[0].FECHA_VIGENCIA = new Date().toISOString().split('T')[0];
+            actualizarUIPrecioCombustible();
+            mostrarAlerta('Éxito', `Precio de combustible actualizado a S/ ${precio.toFixed(2)}.`, 'success', 1500);
+        }
+
+        function actualizarUIPrecioCombustible() {
+            document.getElementById('precio-actual').textContent = `S/ ${precioCombustibleDB[0].PRECIO_POR_LITRO.toFixed(2)}`;
+        }
+
+
+        // ----------------------------------------------------
+        // GESTIÓN DE RUTAS (RUTAS)
+        // ----------------------------------------------------
+        
+        function agregarRuta(ruta) {
+            const exists = rutasDB.some(r => 
+                (r.ZONA_ORIGEN_ID === ruta.ZONA_ORIGEN_ID && r.ZONA_DESTINO_ID === ruta.ZONA_DESTINO_ID)
+            );
+
+            if (exists) {
+                mostrarAlerta('Advertencia', 'Esta ruta ya existe.', 'warning');
+                return;
+            }
+
+            ruta.ID = nextRutaID++;
+            ruta.ACTIVO = true;
+            ruta.BIDIRECCIONAL = true;
+            
+            rutasDB.push(ruta);
+            
+            mostrarAlerta('Ruta Base Guardada', `Ruta de ${ruta.ORIGEN_NOMBRE} a ${ruta.DESTINO_NOMBRE} guardada.`, 'success');
+            renderizarListaRutas();
+            renderizarSelectoresTrafico(); 
+        }
+
+        function eliminarRuta(id) {
+            const index = rutasDB.findIndex(r => r.ID === id);
+            if (index !== -1) {
+                rutasDB.splice(index, 1);
+                traficoTiempoRealDB = traficoTiempoRealDB.filter(t => t.RUTA_ID !== id);
+
+                mostrarAlerta('Ruta Eliminada', `Ruta ID ${id} eliminada.`, 'warning');
+                renderizarListaRutas();
+                renderizarListaYMapa();
+                renderizarSelectoresTrafico();
+                renderizarRutasCalculadas();
+            }
+        }
+        
+        // ----------------------------------------------------
+        // CÁLCULO DE TRÁFICO (TRAFICO_TIEMPO_REAL)
+        // ----------------------------------------------------
+        
+        function calcularPesoCalculado(rutaId, estadoTraficoId) {
+            const ruta = obtenerRutaPorId(rutaId);
+            const estado = obtenerEstadoTraficoPorId(estadoTraficoId);
+
+            if (!ruta || !estado) return null;
+
+            const tiempoBase = ruta.TIEMPO_BASE_MIN;
+            // PESO_CALCULADO = TIEMPO_BASE_MIN * FACTOR_MULTIPLICADOR
+            const pesoCalculado = tiempoBase * estado.FACTOR_MULTIPLICADOR;
+            return Math.ceil(pesoCalculado); 
+        }
+
+        function actualizarTraficoRuta(rutaId, estadoTraficoId) {
+            const pesoCalculado = calcularPesoCalculado(rutaId, estadoTraficoId);
+            const estado = obtenerEstadoTraficoPorId(estadoTraficoId);
+            
+            let traficoEntry = obtenerTraficoTiempoRealPorRutaId(rutaId);
+
+            if (traficoEntry) {
+                // Actualizar
+                traficoEntry.ESTADO_TRAFICO_ID = estadoTraficoId;
+                traficoEntry.PESO_CALCULADO = pesoCalculado.toFixed(2);
+                traficoEntry.FECHA_ACTUALIZACION = new Date().toISOString();
+                mostrarAlerta('Tráfico Actualizado', `Ruta ID ${rutaId} ahora es ${estado.NOMBRE} (${pesoCalculado} min).`, 'success');
+            } else {
+                // Crear nuevo
+                const nuevoTrafico = {
+                    ID: nextTraficoID++,
+                    RUTA_ID: rutaId,
+                    ESTADO_TRAFICO_ID: estadoTraficoId,
+                    PESO_CALCULADO: pesoCalculado.toFixed(2),
+                    FECHA_ACTUALIZACION: new Date().toISOString()
+                };
+                traficoTiempoRealDB.push(nuevoTrafico);
+                mostrarAlerta('Tráfico Registrado', `Ruta ID ${rutaId} registrada como ${estado.NOMBRE} (${pesoCalculado} min).`, 'success');
+            }
+            renderizarListaRutas();
+        }
+
+        // ----------------------------------------------------
+        // SIMULACIÓN DE RUTA CALCULADA (RUTAS_CALCULADAS)
+        // ----------------------------------------------------
+
+        function prepararSimulacion(rutaId) {
+            const ruta = obtenerRutaPorId(rutaId);
+            
+            document.getElementById('simulacion-ruta-id').value = rutaId;
+            document.getElementById('simulacion-ruta-info').textContent = `Calculando para: ${ruta.ORIGEN_NOMBRE} a ${ruta.DESTINO_NOMBRE}`;
+
+            // Llenar selector de vehículos
+            const vehiculoSelect = document.getElementById('vehiculo-simulacion');
+            vehiculoSelect.innerHTML = '<option value="">Seleccione Vehículo</option>';
+            vehiculosDB.filter(v => v.ESTADO === 'DISPONIBLE').forEach(v => {
+                const tipo = obtenerTipoVehiculoPorId(v.TIPO_VEHICULO_ID);
+                const option = document.createElement('option');
+                option.value = v.ID;
+                option.textContent = `[${v.PLACA}] ${tipo.NOMBRE} (Cap: ${tipo.CAPACIDAD_MAX_KG}kg)`;
+                vehiculoSelect.appendChild(option);
+            });
+
+            // Mostrar el modal
+            const modal = document.getElementById('modal-simulacion');
+            modal.classList.remove('hidden');
+        }
+
+        function cerrarModalSimulacion() {
+            const modal = document.getElementById('modal-simulacion');
+            modal.classList.add('hidden');
+        }
+
+        document.getElementById('form-simulacion').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const rutaId = parseInt(document.getElementById('simulacion-ruta-id').value);
+            const vehiculoId = parseInt(document.getElementById('vehiculo-simulacion').value);
+            const pesoEnvioKg = parseFloat(document.getElementById('peso-envio').value);
+
+            if (!vehiculoId || isNaN(pesoEnvioKg) || pesoEnvioKg <= 0) {
+                mostrarAlerta('Advertencia', 'Debe seleccionar un vehículo y un peso de envío válido.', 'warning');
+                return;
+            }
+            
+            simularRutaCalculada(rutaId, vehiculoId, pesoEnvioKg);
+            cerrarModalSimulacion();
+        });
+
+
+        function simularRutaCalculada(rutaId, vehiculoId, pesoEnvioKg, envioId = 1) {
+            const ruta = obtenerRutaPorId(rutaId);
+            const trafico = obtenerTraficoTiempoRealPorRutaId(rutaId);
+            const precioLitro = precioCombustibleDB[0].PRECIO_POR_LITRO;
+            const vehiculo = obtenerVehiculoPorId(vehiculoId);
+
+            if (!ruta || !vehiculo) {
+                mostrarAlerta('Error', 'Ruta o Vehículo no encontrado.', 'error');
+                return;
+            }
+
+            const tipoVehiculo = obtenerTipoVehiculoPorId(vehiculo.TIPO_VEHICULO_ID);
+            
+            // 1. CHECK CAPACIDAD
+            const capacidadSuficiente = pesoEnvioKg <= tipoVehiculo.CAPACIDAD_MAX_KG;
+
+            // 2. CÁLCULO DE TIEMPO (dinámico si hay tráfico)
+            const tiempoMinutos = trafico ? parseFloat(trafico.PESO_CALCULADO) : ruta.TIEMPO_BASE_MIN;
+            const tiempoHoras = (tiempoMinutos / 60); 
+            
+            // 3. CÁLCULO DE COSTO (usando consumo del vehículo)
+            // Consumo: DISTANCIA_KM * CONSUMO_LITROS_KM (del tipo de vehículo)
+            const consumoLitros = ruta.DISTANCIA_KM * tipoVehiculo.CONSUMO_LITROS_KM; 
+            const costoCombustible = consumoLitros * precioLitro;
+
+            const nuevaRutaCalculada = {
+                ID: nextRutaCalculadaID++,
+                ENVIO_ID: envioId,
+                SECUENCIA_ZONAS: JSON.stringify([ruta.ORIGEN_NOMBRE, ruta.DESTINO_NOMBRE]), 
+                DISTANCIA_TOTAL_KM: ruta.DISTANCIA_KM.toFixed(2),
+                TIEMPO_ESTIMADO_HORAS: tiempoHoras.toFixed(2),
+                COSTO_COMBUSTIBLE: costoCombustible.toFixed(2),
+                FECHA_CALCULO: new Date().toISOString().split('.')[0].replace('T', ' '),
+                RUTA_ORIGEN: `${ruta.ORIGEN_NOMBRE} -> ${ruta.DESTINO_NOMBRE}`,
+                VEHICULO_ID: vehiculoId,
+                VEHICULO_PLACA: vehiculo.PLACA,
+                PESO_ENVIO_KG: pesoEnvioKg,
+                CAPACIDAD_SUFICIENTE: capacidadSuficiente,
+                ESTADO_TRAFICO: trafico ? obtenerEstadoTraficoPorId(trafico.ESTADO_TRAFICO_ID).NOMBRE : 'FLUIDO'
+            };
+
+            // Reemplazar la ruta calculada anterior para este Envío
+            rutasCalculadasDB = rutasCalculadasDB.filter(rc => rc.ENVIO_ID !== envioId);
+            rutasCalculadasDB.push(nuevaRutaCalculada);
+            
+            const alertaMsg = capacidadSuficiente 
+                ? `Ruta ID ${nuevaRutaCalculada.ID} generada con éxito para ${vehiculo.PLACA}.` 
+                : `Advertencia: El vehículo ${vehiculo.PLACA} excede su capacidad (${tipoVehiculo.CAPACIDAD_MAX_KG}kg).`;
+
+            mostrarAlerta('Ruta Calculada', alertaMsg, capacidadSuficiente ? 'success' : 'warning');
+            renderizarRutasCalculadas();
+        }
+
+        // ----------------------------------------------------
+        // RENDERIZADO (UI)
+        // ----------------------------------------------------
+
+        function renderizarSelectoresRuta() {
+            const origenSelect = document.getElementById('origen-ruta');
+            const destinoSelect = document.getElementById('destino-ruta');
+            
+            origenSelect.innerHTML = '<option value="">Seleccione Origen</option>';
+            destinoSelect.innerHTML = '<option value="">Seleccione Destino</option>';
+            
+            zonasDB.forEach(zona => {
+                const optionOrigen = document.createElement('option');
+                optionOrigen.value = zona.ID;
+                optionOrigen.textContent = `${zona.NOMBRE} (${zona.TIPO === 'ALMACEN' ? 'ALM' : 'ENT'})`;
+                
+                const optionDestino = optionOrigen.cloneNode(true);
+                
+                origenSelect.appendChild(optionOrigen);
+                destinoSelect.appendChild(optionDestino);
+            });
+        }
+        
+        function renderizarSelectoresTrafico() {
+            const rutaSelect = document.getElementById('ruta-trafico');
+            const estadoSelect = document.getElementById('estado-trafico');
+            
+            // 1. Llenar selector de Rutas
+            rutaSelect.innerHTML = '<option value="">Seleccione Ruta Base</option>';
+            rutasDB.forEach(ruta => {
+                const option = document.createElement('option');
+                option.value = ruta.ID;
+                option.textContent = `[ID:${ruta.ID}] ${ruta.ORIGEN_NOMBRE} -> ${ruta.DESTINO_NOMBRE}`;
+                rutaSelect.appendChild(option);
+            });
+
+            // 2. Llenar selector de Estados de Tráfico
+            estadoSelect.innerHTML = '<option value="">Seleccione Estado</option>';
+            estadosTraficoDB.forEach(estado => {
+                const option = document.createElement('option');
+                option.value = estado.ID;
+                option.textContent = `${estado.ICONO} ${estado.NOMBRE} (x${estado.FACTOR_MULTIPLICADOR.toFixed(1)})`;
+                estadoSelect.appendChild(option);
+            });
+        }
+
+        function renderizarRutasCalculadas() {
+            const listaDiv = document.getElementById('rutas-calculadas-list');
+            listaDiv.innerHTML = '';
+
+            if (rutasCalculadasDB.length === 0) {
+                 listaDiv.innerHTML = '<p class="text-sm text-gray-500">No hay rutas calculadas.</p>';
+                 return;
+            }
+
+            rutasCalculadasDB.forEach(rc => {
+                const isOverCap = !rc.CAPACIDAD_SUFICIENTE;
+                const borderClass = isOverCap ? 'border-red-600' : 'border-green-600';
+                const bgClass = isOverCap ? 'bg-red-50' : 'bg-green-50';
+                const textClass = isOverCap ? 'text-red-800' : 'text-green-800';
+
+                const div = document.createElement('div');
+                div.className = `p-3 border-l-4 ${borderClass} rounded-lg ${bgClass} text-xs shadow-sm`;
+                
+                div.innerHTML = `
+                    <p class="font-bold ${textClass}">RUTA OPTIMIZADA ID ${rc.ID}</p>
+                    <p class="text-gray-700 mt-1">
+                        <span class="font-semibold text-blue-700">Vehículo: ${rc.VEHICULO_PLACA}</span> 
+                        (Envío: ${rc.PESO_ENVIO_KG} kg)
+                    </p>
+                    <p class="mt-1">
+                        Distancia: ${rc.DISTANCIA_TOTAL_KM} km | Tráfico: ${rc.ESTADO_TRAFICO}
+                    </p>
+                    <p class="font-semibold">Tiempo Est.: ${rc.TIEMPO_ESTIMADO_HORAS} h</p>
+                    <p class="font-semibold text-red-600">Costo Combustible: S/ ${rc.COSTO_COMBUSTIBLE}</p>
+                    ${isOverCap ? `<p class="font-bold text-red-800 mt-1">🚨 ¡SOBRECARGA DETECTADA! 🚨</p>` : ''}
+                    <p class="text-gray-500 text-xs mt-1">Calculado: ${rc.FECHA_CALCULO.substring(0, 16)}</p>
+                `;
+                listaDiv.appendChild(div);
+            });
+        }
+        
+        function renderizarListaRutas() {
+            const listaDiv = document.getElementById('lista-rutas');
+            listaDiv.innerHTML = '';
+
+            if (rutasDB.length === 0) {
+                 listaDiv.innerHTML = '<p class="text-sm text-gray-500">No hay rutas guardadas.</p>';
+                 return;
+            }
+
+            rutasDB.forEach(ruta => {
+                const trafico = obtenerTraficoTiempoRealPorRutaId(ruta.ID);
+                let traficoInfo = '';
+                
+                if (trafico) {
+                    const estado = obtenerEstadoTraficoPorId(trafico.ESTADO_TRAFICO_ID);
+                    const color = estado.FACTOR_MULTIPLICADOR > 2.0 ? 'text-red-600' : 
+                                  estado.FACTOR_MULTIPLICADOR > 1.0 ? 'text-yellow-600' : 'text-green-600';
+
+                    traficoInfo = `
+                        <p class="text-xs ${color} mt-1 font-bold">
+                            ${estado.ICONO} TRÁFICO: ${estado.NOMBRE} (${trafico.PESO_CALCULADO} min)
+                        </p>
+                    `;
+                }
+                
+                const div = document.createElement('div');
+                div.className = 'flex justify-between items-start p-2 border rounded-lg bg-blue-50';
+                
+                div.innerHTML = `
+                    <div class="flex-grow text-xs pr-2">
+                        <p class="font-semibold text-blue-800">Ruta ID ${ruta.ID}: ${ruta.ORIGEN_NOMBRE} &rarr; ${ruta.DESTINO_NOMBRE}</p>
+                        <p class="text-gray-600">Distancia Base: ${ruta.DISTANCIA_KM} km | Tiempo Base: ${ruta.TIEMPO_BASE_MIN} min</p>
+                        ${traficoInfo}
+                    </div>
+                    <div class="flex flex-col space-y-1 ml-2 flex-shrink-0">
+                        <button onclick="prepararSimulacion(${ruta.ID})" class="text-green-600 hover:text-green-800 text-xs font-semibold px-2 py-1 rounded-md border border-green-300 bg-white shadow-sm transition">
+                            Simular Cálculo (Con Flota)
+                        </button>
+                        <button onclick="eliminarRuta(${ruta.ID})" class="p-1 rounded-full text-red-600 hover:bg-red-200 transition">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                              <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm4 0a1 1 0 10-2 0v6a1 1 0 102 0V8z" clip-rule="evenodd" />
+                            </svg>
+                        </button>
+                    </div>
+                `;
+                listaDiv.appendChild(div);
+            });
+        }
+
+        function renderizarListaVehiculos() {
+            const listaDiv = document.getElementById('lista-vehiculos');
+            listaDiv.innerHTML = '';
+
+            vehiculosDB.forEach(v => {
+                const tipo = obtenerTipoVehiculoPorId(v.TIPO_VEHICULO_ID);
+                const conductor = obtenerConductorPorVehiculoId(v.ID);
+                
+                let colorClass = 'bg-gray-50';
+                let estadoIcono = '⚫';
+                if (v.ESTADO === 'DISPONIBLE') { colorClass = 'bg-green-100'; estadoIcono = '✅'; }
+                else if (v.ESTADO === 'EN_RUTA') { colorClass = 'bg-yellow-100'; estadoIcono = '🚚'; }
+                else if (v.ESTADO === 'MANTENIMIENTO') { colorClass = 'bg-red-100'; estadoIcono = '🔧'; }
+
+                const div = document.createElement('div');
+                div.className = `p-2 border rounded-lg ${colorClass} text-xs`;
+                
+                div.innerHTML = `
+                    <p class="font-bold text-gray-800">${v.PLACA}</p>
+                    <p class="text-gray-700">${tipo.NOMBRE} (${tipo.CAPACIDAD_MAX_KG} kg)</p>
+                    <p class="mt-1">${estadoIcono} <span class="font-semibold">${v.ESTADO.replace('_', ' ')}</span></p>
+                    <p class="text-gray-600">Conductor: ${conductor ? `Usuario ID ${conductor.USUARIO_ID}` : 'Sin Asignar'}</p>
+                `;
+                listaDiv.appendChild(div);
+            });
+        }
+        
+        function renderizarListaConductores() {
+            const listaDiv = document.getElementById('lista-conductores');
+            listaDiv.innerHTML = '';
+
+            conductoresDB.forEach(c => {
+                const vehiculo = c.VEHICULO_ID ? obtenerVehiculoPorId(c.VEHICULO_ID) : null;
+                
+                let colorClass = 'bg-gray-50';
+                let estadoIcono = '⚪';
+                if (c.ESTADO === 'DISPONIBLE') { colorClass = 'bg-green-100'; estadoIcono = '👨‍✈️'; }
+                else if (c.ESTADO === 'EN_RUTA') { colorClass = 'bg-yellow-100'; estadoIcono = '🛣️'; }
+                else if (c.ESTADO === 'DESCANSO') { colorClass = 'bg-red-100'; estadoIcono = '☕'; }
+
+                const div = document.createElement('div');
+                div.className = `p-2 border rounded-lg ${colorClass} text-xs`;
+                
+                div.innerHTML = `
+                    <p class="font-bold text-gray-800">Conductor ID ${c.ID}</p>
+                    <p class="text-gray-700">Licencia: ${c.LICENCIA}</p>
+                    <p class="mt-1">${estadoIcono} <span class="font-semibold">${c.ESTADO}</span></p>
+                    <p class="text-gray-600">Vehículo: ${vehiculo ? vehiculo.PLACA : 'N/A'}</p>
+                    <p class="text-blue-700">Calificación: ${c.CALIFICACION.toFixed(2)} (${c.TOTAL_ENTREGAS} Entregas)</p>
+                `;
+                listaDiv.appendChild(div);
+            });
+        }
+
+
+        function renderizarListaYMapa() {
+            const listaDiv = document.getElementById('lista-zonas');
+            listaDiv.innerHTML = '';
+            
+            Object.values(marcadores).forEach(marker => {
+                map.removeLayer(marker);
+            });
+            marcadores = {}; 
+            
+            if (routingControl.getPlan().getWaypoints().length > 0) {
+                routingControl.setWaypoints([]);
+            }
+
+            if (zonasDB.length === 0) {
+                 listaDiv.innerHTML = '<p class="text-center text-gray-400 p-4">No hay zonas definidas. Agrega una nueva.</p>';
+                 return;
+            }
+
+            zonasDB.forEach(zona => {
+                const listItem = crearElementoLista(zona);
+                listaDiv.appendChild(listItem);
+                añadirMarcador(zona);
+            });
+        }
+        
+        function crearElementoLista(zona) {
+            const div = document.createElement('div');
+            div.className = 'flex justify-between items-center p-3 border rounded-lg bg-gray-50 hover:bg-red-50 transition duration-150';
+            
+            const icono = zona.TIPO === 'ALMACEN' ? '🏭' : '📦';
+
+            div.innerHTML = `
+                <div class="flex-grow">
+                    <p class="font-medium text-gray-800">${icono} ${zona.NOMBRE} (${zona.CODIGO})</p>
+                    <p class="text-xs text-gray-500">Lat: ${zona.LATITUD.toFixed(4)}, Lng: ${zona.LONGITUD.toFixed(4)}</p>
+                </div>
+                <button onclick="eliminarZona(${zona.ID})" class="ml-4 p-1 rounded-full text-red-600 hover:bg-red-200 transition">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                      <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm4 0a1 1 0 10-2 0v6a1 1 0 102 0V8z" clip-rule="evenodd" />
+                    </svg>
+                </button>
+            `;
+            return div;
+        }
+
+        function añadirMarcador(zona) {
+            const isAlmacen = zona.TIPO === 'ALMACEN';
+            
+            const customIcon = L.divIcon({
+                className: `marker-icon ${isAlmacen ? 'marker-icon-almacen' : ''}`,
+                html: isAlmacen ? 'ALM' : 'ENT',
+                iconSize: isAlmacen ? [30, 30] : [24, 24],
+                iconAnchor: isAlmacen ? [15, 30] : [12, 24] 
+            });
+
+            const marker = L.marker([zona.LATITUD, zona.LONGITUD], { icon: customIcon }).addTo(map);
+
+            marker.bindPopup(`
+                <p class="font-bold">${zona.NOMBRE}</p>
+                <p class="text-sm">Código: ${zona.CODIGO}</p>
+                <p class="text-xs text-gray-500">Tipo: ${isAlmacen ? 'Almacén' : 'Entrega'}</p>
+                <button onclick="mostrarRutaEnMapa(${zona.ID})" class="mt-2 text-blue-500 hover:text-blue-700 text-xs">Ver Rutas Desde Aquí</button>
+            `);
+
+            marcadores[zona.ID] = marker;
+        }
+        
+        function mostrarRutaEnMapa(origenId) {
+            routingControl.setWaypoints([]); 
+
+            const rutasFiltradas = rutasDB.filter(r => r.ZONA_ORIGEN_ID === origenId);
+            
+            if (rutasFiltradas.length === 0) {
+                mostrarAlerta('Rutas', 'No hay rutas guardadas saliendo de esta zona.', 'info');
+                return;
+            }
+            
+            map.eachLayer(function (layer) {
+                if (layer instanceof L.Routing.Control) {
+                    map.removeLayer(layer);
+                }
+            });
+
+            mostrarAlerta('Visualizando', `Mostrando ${rutasFiltradas.length} ruta(s) en el mapa.`, 'info');
+
+            rutasFiltradas.forEach(ruta => {
+                const origen = obtenerZonaPorId(ruta.ZONA_ORIGEN_ID);
+                const destino = obtenerZonaPorId(ruta.ZONA_DESTINO_ID);
+                const trafico = obtenerTraficoTiempoRealPorRutaId(ruta.ID);
+
+                let colorRuta = '#1d4ed8'; // Azul por defecto
+                if (trafico) {
+                    const factor = obtenerEstadoTraficoPorId(trafico.ESTADO_TRAFICO_ID).FACTOR_MULTIPLICADOR;
+                    if (factor > 2.0) colorRuta = '#dc2626'; // Rojo
+                    else if (factor > 1.0) colorRuta = '#fbbf24'; // Amarillo
+                    else colorRuta = '#16a34a'; // Verde
+                }
+
+
+                if (origen && destino) {
+                    L.Routing.control({
+                        waypoints: [
+                            L.latLng(origen.LATITUD, origen.LONGITUD),
+                            L.latLng(destino.LATITUD, destino.LONGITUD)
+                        ],
+                        routeWhileDragging: false,
+                        show: false,
+                        addWaypoints: false,
+                        fitSelectedRoutes: false, 
+                        lineOptions: {
+                            styles: [{color: colorRuta, weight: 6, opacity: 0.6}] 
+                        },
+                        altLineOptions: {
+                             styles: [{color: colorRuta, weight: 6, opacity: 0.6}]
+                        },
+                        createMarker: function() { return null; }
+                    }).addTo(map);
+                }
+            });
+
+            zonasDB.forEach(zona => añadirMarcador(zona));
+        }
+
+        // ----------------------------------------------------
+        // MANEJO DE FORMULARIOS Y DATOS
+        // ----------------------------------------------------
+        
+        function agregarZona(nuevaZona) {
+            nuevaZona.ID = nextZonaID++;
+            // Simular código y activo
+            nuevaZona.CODIGO = nuevaZona.TIPO === 'ALMACEN' ? `ALM${nuevaZona.ID}` : `ENT${nuevaZona.ID}`;
+            nuevaZona.ACTIVO = true;
+
+            zonasDB.push(nuevaZona);
+            mostrarAlerta('Zona Guardada', `${nuevaZona.NOMBRE} agregada con éxito.`, 'success');
+            renderizarListaYMapa();
+            renderizarSelectoresRuta();
+        }
+
+        function eliminarZona(id) {
+             const index = zonasDB.findIndex(z => z.ID === id);
+            if (index !== -1) {
+                // Eliminar rutas asociadas (simplificación)
+                rutasDB = rutasDB.filter(r => r.ZONA_ORIGEN_ID !== id && r.ZONA_DESTINO_ID !== id);
+                zonasDB.splice(index, 1);
+                mostrarAlerta('Zona Eliminada', `Zona ID ${id} eliminada.`, 'warning');
+                renderizarListaYMapa();
+                renderizarSelectoresRuta();
+                renderizarListaRutas();
+                renderizarSelectoresTrafico();
+                renderizarRutasCalculadas();
+            }
+        }
+
+
+        // Formulario de Zonas
+        document.getElementById('form-nueva-zona').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const nombre = document.getElementById('nombre-zona').value.trim();
+            const tipo = document.getElementById('tipo-zona').value;
+            const lat = parseFloat(document.getElementById('latitud-zona').value);
+            const lng = parseFloat(document.getElementById('longitud-zona').value);
+
+            if (!nombre || isNaN(lat) || isNaN(lng)) {
+                mostrarAlerta('Advertencia', 'Por favor, complete todos los campos.', 'warning');
+                return;
+            }
+
+            const nuevaZona = {
+                NOMBRE: nombre,
+                TIPO: tipo,
+                LATITUD: lat,
+                LONGITUD: lng
+            };
+            
+            agregarZona(nuevaZona);
+            
+            document.getElementById('nombre-zona').value = '';
+            document.getElementById('latitud-zona').value = '';
+            document.getElementById('longitud-zona').value = '';
+        });
+
+        // Formulario de Rutas (Cálculo Base)
+        document.getElementById('form-nueva-ruta').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const origenId = parseInt(document.getElementById('origen-ruta').value);
+            const destinoId = parseInt(document.getElementById('destino-ruta').value);
+
+            if (!origenId || !destinoId) {
+                mostrarAlerta('Advertencia', 'Debe seleccionar un origen y un destino.', 'warning');
+                return;
+            }
+
+            if (origenId === destinoId) {
+                mostrarAlerta('Advertencia', 'Origen y Destino no pueden ser la misma zona.', 'warning');
+                return;
+            }
+
+            const origen = obtenerZonaPorId(origenId);
+            const destino = obtenerZonaPorId(destinoId);
+
+            if (!origen || !destino) {
+                mostrarAlerta('Error', 'Error al obtener datos de las zonas.', 'error');
+                return;
+            }
+            
+            map.eachLayer(function (layer) {
+                if (layer instanceof L.Routing.Control) {
+                    map.removeLayer(layer);
+                }
+            });
+            routingControl.setWaypoints([
+                L.latLng(origen.LATITUD, origen.LONGITUD),
+                L.latLng(destino.LATITUD, destino.LONGITUD)
+            ]);
+
+            routingControl.on('routesfound', function onRouteFound(e) {
+                const route = e.routes[0];
+                const distanciaKm = (route.summary.totalDistance / 1000).toFixed(2);
+                const tiempoMin = Math.ceil(route.summary.totalTime / 60);
+
+                const nuevaRuta = {
+                    ZONA_ORIGEN_ID: origenId,
+                    ZONA_DESTINO_ID: destinoId,
+                    DISTANCIA_KM: parseFloat(distanciaKm),
+                    TIEMPO_BASE_MIN: tiempoMin,
+                    ORIGEN_NOMBRE: origen.NOMBRE,
+                    DESTINO_NOMBRE: destino.NOMBRE
+                };
+                
+                agregarRuta(nuevaRuta);
+                
+                routingControl.off('routesfound', onRouteFound);
+                routingControl.setWaypoints([]);
+            });
+            
+            routingControl.route(); 
+        });
+        
+        // Formulario de Aplicar Tráfico
+        document.getElementById('form-aplicar-trafico').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const rutaId = parseInt(document.getElementById('ruta-trafico').value);
+            const estadoTraficoId = parseInt(document.getElementById('estado-trafico').value);
+
+            if (!rutaId || !estadoTraficoId) {
+                mostrarAlerta('Advertencia', 'Debe seleccionar una Ruta y un Estado de Tráfico.', 'warning');
+                return;
+            }
+            
+            actualizarTraficoRuta(rutaId, estadoTraficoId);
+        });
+
+
+        // ----------------------------------------------------
+        // UTILIDAD: Alerta simple
+        // ----------------------------------------------------
+        
+        function mostrarAlerta(title, text, type, duration = 2500) {
+            const colors = {
+                'success': 'bg-green-500', 
+                'error': 'bg-red-600', 
+                'warning': 'bg-yellow-500', 
+                'info': 'bg-blue-500'
+            };
+            
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `${colors[type]} text-white p-3 rounded-lg shadow-xl fixed bottom-4 right-4 z-50 transition-opacity duration-300 transform translate-x-0`;
+            alertDiv.style.minWidth = '250px';
+            alertDiv.innerHTML = `<strong class="block">${title}</strong> <span class="text-sm">${text}</span>`;
+            
+            document.body.appendChild(alertDiv);
+            
+            setTimeout(() => {
+                alertDiv.style.opacity = '0';
+                setTimeout(() => alertDiv.remove(), 300);
+            }, duration);
+        }
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Zonas de Entrega y Ruteo (Simulado)</title>
+    <!-- Carga de Tailwind CSS para un diseño moderno y responsive -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Carga de Leaflet y Leaflet Routing Machine -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+    <style>
+        /* Estilos personalizados para la aplicación */
+        #mapa-leaflet {
+            height: 60vh;
+            min-height: 400px;
+            z-index: 10;
+        }
+        .leaflet-routing-container {
+            /* Ocultar el panel de instrucciones de ruteo, nos enfocaremos en los puntos */
+            display: none;
+        }
+        .marker-icon {
+            /* Estilo para los iconos de los marcadores (puntos de entrega) */
+            background-color: #ef4444; /* Rojo Tailwind */
+            border: 2px solid #b91c1c;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            text-align: center;
+            line-height: 20px;
+            font-size: 10px;
+            font-weight: bold;
+            color: white;
+            opacity: 0.8;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
+            transition: all 0.2s ease-in-out;
+        }
+        .marker-icon-almacen {
+            background-color: #22c55e; /* Verde Tailwind */
+            border: 2px solid #15803d;
+            border-radius: 8px; /* Cuadrado redondeado */
+            line-height: 22px;
+            font-size: 12px;
+            width: 30px;
+            height: 30px;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+
+    <div class="container mx-auto p-4 md:p-8">
+        <h1 class="text-3xl font-bold mb-6 text-gray-800 border-b pb-2">
+            Simulador: Gestión de Zonas de Entrega
+        </h1>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Panel de Gestión de Zonas (Simulación DB) -->
+            <div class="lg:col-span-1 space-y-6">
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-semibold mb-4 text-red-500">
+                        Agregar Nueva Zona (Simulación)
+                    </h2>
+                    <form id="form-nueva-zona" class="space-y-4">
+                        <!-- ID (Auto-generado) -->
+                        <p class="text-sm text-gray-500">ID de zona: Auto-generado</p>
+                        
+                        <div>
+                            <label for="nombre-zona" class="block text-sm font-medium text-gray-700">Nombre de la Zona</label>
+                            <input type="text" id="nombre-zona" required 
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 p-2 border">
+                        </div>
+                        
+                        <div>
+                            <label for="tipo-zona" class="block text-sm font-medium text-gray-700">Tipo</label>
+                            <select id="tipo-zona" required 
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 p-2 border bg-white">
+                                <option value="ENTREGA">Punto de Entrega</option>
+                                <option value="ALMACEN">Almacén (Origen)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="latitud-zona" class="block text-sm font-medium text-gray-700">Latitud</label>
+                            <input type="number" step="any" id="latitud-zona" required 
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 p-2 border" placeholder="-12.05">
+                        </div>
+
+                        <div>
+                            <label for="longitud-zona" class="block text-sm font-medium text-gray-700">Longitud</label>
+                            <input type="number" step="any" id="longitud-zona" required 
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 p-2 border" placeholder="-77.05">
+                        </div>
+                        
+                        <button type="submit" class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition duration-150 ease-in-out">
+                            Guardar Zona (Simulado)
+                        </button>
+                    </form>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">
+                        Lista de Zonas (Simulación DB)
+                    </h2>
+                    <div id="lista-zonas" class="space-y-3 max-h-96 overflow-y-auto">
+                        <!-- Aquí se inyectarán las zonas -->
+                        <p class="text-sm text-gray-500">Cargando puntos...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mapa -->
+            <div class="lg:col-span-2 bg-white p-4 rounded-xl shadow-lg">
+                <div id="mapa-leaflet" class="rounded-lg shadow-inner"></div>
+                <p class="text-xs mt-2 text-gray-500">
+                    Haga clic en el mapa para obtener coordenadas (Latitud, Longitud).
+                </p>
+            </div>
+            
+        </div>
+    </div>
+
+    <script>
+        // ----------------------------------------------------
+        // SIMULACIÓN DE LA BASE DE DATOS (Array de Zonas)
+        // ----------------------------------------------------
+        let zonasDB = [
+            { ID: 1, NOMBRE: 'Almacén Central Lima', CODIGO: 'ALM01', TIPO: 'ALMACEN', LATITUD: -12.0833, LONGITUD: -77.0218, ACTIVO: true }, // La Victoria
+            { ID: 2, NOMBRE: 'Punto de Entrega Miraflores', CODIGO: 'ENT01', TIPO: 'ENTREGA', LATITUD: -12.1219, LONGITUD: -77.0298, ACTIVO: true }, // Miraflores
+            { ID: 3, NOMBRE: 'Punto de Entrega Callao', CODIGO: 'ENT02', TIPO: 'ENTREGA', LATITUD: -12.0628, LONGITUD: -77.1000, ACTIVO: true } // Callao
+        ];
+        
+        // ID para simular el auto-incremento
+        let nextID = 4; 
+
+        // ----------------------------------------------------
+        // CONFIGURACIÓN DEL MAPA
+        // ----------------------------------------------------
+        let map;
+        let marcadores = {}; // Diccionario para rastrear los marcadores por ID
+        const LIMA_CENTRO = [-12.0464, -77.0428]; // Coordenadas por defecto para Lima
+
+        function inicializarMapa() {
+            map = L.map('mapa-leaflet').setView(LIMA_CENTRO, 12);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+
+            // Listener para obtener coordenadas al hacer clic
+            map.on('click', function(e) {
+                document.getElementById('latitud-zona').value = e.latlng.lat.toFixed(6);
+                document.getElementById('longitud-zona').value = e.latlng.lng.toFixed(6);
+                mostrarAlerta('Coordenadas capturadas', `Lat: ${e.latlng.lat.toFixed(6)}, Lng: ${e.latlng.lng.toFixed(6)}`, 'success', 1500);
+            });
+
+            // Inicializar la lista y el mapa
+            renderizarListaYMapa();
+        }
+        
+        // Llama a la inicialización al cargar la página
+        window.onload = inicializarMapa;
+
+        // ----------------------------------------------------
+        // FUNCIONES DE GESTIÓN DE DATOS (Simulación CRUD)
+        // ----------------------------------------------------
+
+        function agregarZona(zona) {
+            zona.ID = nextID++;
+            zona.CODIGO = zona.TIPO === 'ALMACEN' ? `ALM${String(zona.ID).padStart(2, '0')}` : `ENT${String(zona.ID).padStart(2, '0')}`;
+            zona.ACTIVO = true;
+            
+            // Simular inserción en la "base de datos"
+            zonasDB.push(zona);
+            mostrarAlerta('Éxito', `Zona "${zona.NOMBRE}" guardada con ID ${zona.ID}.`, 'success');
+            
+            // Re-renderizar
+            renderizarListaYMapa();
+        }
+
+        function eliminarZona(id) {
+            // Buscar índice
+            const index = zonasDB.findIndex(z => z.ID === id);
+            
+            if (index !== -1) {
+                const nombreEliminado = zonasDB[index].NOMBRE;
+                // Simular eliminación
+                zonasDB.splice(index, 1);
+                
+                mostrarAlerta('Eliminado', `La zona "${nombreEliminado}" (ID ${id}) ha sido eliminada.`, 'warning');
+                
+                // Re-renderizar
+                renderizarListaYMapa();
+            } else {
+                mostrarAlerta('Error', `No se encontró la zona con ID ${id}.`, 'error');
+            }
+        }
+
+        // ----------------------------------------------------
+        // FUNCIONES DE RENDERIZADO Y MAPA
+        // ----------------------------------------------------
+
+        function renderizarListaYMapa() {
+            const listaDiv = document.getElementById('lista-zonas');
+            listaDiv.innerHTML = '';
+            
+            // 1. Limpiar marcadores existentes del mapa
+            Object.values(marcadores).forEach(marker => {
+                map.removeLayer(marker);
+            });
+            marcadores = {}; // Reiniciar el diccionario de marcadores
+
+            // 2. Recorrer la "base de datos"
+            if (zonasDB.length === 0) {
+                 listaDiv.innerHTML = '<p class="text-center text-gray-400 p-4">No hay zonas definidas. Agrega una nueva.</p>';
+                 return;
+            }
+
+            zonasDB.forEach(zona => {
+                // Crear elemento de lista
+                const listItem = crearElementoLista(zona);
+                listaDiv.appendChild(listItem);
+                
+                // Crear y añadir marcador al mapa
+                añadirMarcador(zona);
+            });
+        }
+        
+        function crearElementoLista(zona) {
+            const div = document.createElement('div');
+            div.className = 'flex justify-between items-center p-3 border rounded-lg bg-gray-50 hover:bg-red-50 transition duration-150';
+            
+            const icono = zona.TIPO === 'ALMACEN' ? '🏭' : '📦';
+
+            div.innerHTML = `
+                <div class="flex-grow">
+                    <p class="font-medium text-gray-800">${icono} ${zona.NOMBRE} (${zona.CODIGO})</p>
+                    <p class="text-xs text-gray-500">Lat: ${zona.LATITUD.toFixed(4)}, Lng: ${zona.LONGITUD.toFixed(4)}</p>
+                </div>
+                <button onclick="eliminarZona(${zona.ID})" class="ml-4 p-1 rounded-full text-red-600 hover:bg-red-200 transition">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                      <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm4 0a1 1 0 10-2 0v6a1 1 0 102 0V8z" clip-rule="evenodd" />
+                    </svg>
+                </button>
+            `;
+            return div;
+        }
+
+        function añadirMarcador(zona) {
+            const isAlmacen = zona.TIPO === 'ALMACEN';
+            
+            const customIcon = L.divIcon({
+                className: `marker-icon ${isAlmacen ? 'marker-icon-almacen' : ''}`,
+                html: isAlmacen ? 'ALM' : 'ENT',
+                iconSize: isAlmacen ? [30, 30] : [24, 24],
+                iconAnchor: isAlmacen ? [15, 30] : [12, 24] // Ajuste del ancla
+            });
+
+            const marker = L.marker([zona.LATITUD, zona.LONGITUD], { icon: customIcon }).addTo(map);
+
+            // Contenido del Popup
+            marker.bindPopup(`
+                <p class="font-bold">${zona.NOMBRE}</p>
+                <p class="text-sm">Código: ${zona.CODIGO}</p>
+                <p class="text-xs text-gray-500">Tipo: ${isAlmacen ? 'Almacén' : 'Entrega'}</p>
+            `);
+
+            // Guardar referencia
+            marcadores[zona.ID] = marker;
+        }
+
+        // ----------------------------------------------------
+        // MANEJO DE FORMULARIO
+        // ----------------------------------------------------
+
+        document.getElementById('form-nueva-zona').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const nombre = document.getElementById('nombre-zona').value.trim();
+            const tipo = document.getElementById('tipo-zona').value;
+            const lat = parseFloat(document.getElementById('latitud-zona').value);
+            const lng = parseFloat(document.getElementById('longitud-zona').value);
+
+            if (!nombre || isNaN(lat) || isNaN(lng)) {
+                mostrarAlerta('Advertencia', 'Por favor, complete todos los campos de Nombre, Latitud y Longitud.', 'warning');
+                return;
+            }
+
+            const nuevaZona = {
+                NOMBRE: nombre,
+                TIPO: tipo,
+                LATITUD: lat,
+                LONGITUD: lng
+            };
+            
+            agregarZona(nuevaZona);
+            
+            // Limpiar formulario (mantener coordenadas para reuso)
+            document.getElementById('nombre-zona').value = '';
+            document.getElementById('tipo-zona').value = 'ENTREGA';
+        });
+
+        // ----------------------------------------------------
+        // UTILIDAD: Alerta simple (Reemplazo de Swal)
+        // ----------------------------------------------------
+        
+        function mostrarAlerta(title, text, type, duration = 2500) {
+            // Implementación de alerta simple ya que Swal no está en el código base original
+            const colors = {
+                'success': 'bg-green-500', 
+                'error': 'bg-red-600', 
+                'warning': 'bg-yellow-500', 
+                'info': 'bg-blue-500'
+            };
+            
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `${colors[type]} text-white p-3 rounded-lg shadow-xl fixed bottom-4 right-4 z-50 transition-opacity duration-300`;
+            alertDiv.innerHTML = `<strong>${title}:</strong> ${text}`;
+            
+            document.body.appendChild(alertDiv);
+            
+            setTimeout(() => {
+                alertDiv.style.opacity = '0';
+                setTimeout(() => alertDiv.remove(), 300);
+            }, duration);
+        }
+
+    </script>
+</body>
+</html>

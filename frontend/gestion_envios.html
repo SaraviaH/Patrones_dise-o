@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Logística y Ruteo en Perú</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.8/dist/sweetalert2.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.css" />
+
+    <style>
+        #mapa-leaflet {
+            height: 600px; 
+            width: 100%;
+        }
+        /* Estilo para los marcadores A y B (opcional) */
+        .leaflet-div-icon {
+            background: #fff;
+            border: 1px solid #000;
+            border-radius: 50%;
+            text-align: center;
+            font-weight: bold;
+            line-height: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container mt-4">
+        <h1 class="mb-3">Simulador de Entrega en Lima, Perú</h1>
+        
+        <div class="row mb-3">
+            <div class="col-md-4">
+                <label for="tipoVehiculo" class="form-label">Seleccionar Vehículo:</label>
+                <select id="tipoVehiculo" class="form-select">
+                    </select>
+            </div>
+            <div class="col-md-8 d-flex align-items-end">
+                <button class="btn btn-success me-2" onclick="iniciarSimulacion()">
+                    Iniciar Seguimiento
+                </button>
+                <button class="btn btn-warning" onclick="mostrarPropiedades()">
+                    Ver Propiedades del Vehículo
+                </button>
+            </div>
+        </div>
+
+        <p class="text-muted">
+            <span id="estado-simulacion">Ruta fijada entre Miraflores (A) y Centro de Lima (B).</span>
+        </p>
+        
+        <div id="mapa-leaflet" class="border rounded shadow"></div>
+    </div>
+
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.8/dist/sweetalert2.all.min.js"></script>
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.js"></script>
+
+    <script>
+        // ----------------------------------------------------
+        // DATOS DE VEHÍCULOS (Simulando la base de datos)
+        // ----------------------------------------------------
+        const TIPOS_VEHICULO = [
+            { id: 1, nombre: 'Motocicleta', capacidad_kg: 30.00, consumo_lt_km: 0.025, velocidad_kmh: 40, icono: '🏍️' },
+            { id: 2, nombre: 'Camioneta', capacidad_kg: 500.00, consumo_lt_km: 0.090, velocidad_kmh: 60, icono: '🚐' },
+            { id: 3, nombre: 'Camión', capacidad_kg: 1500.00, consumo_lt_km: 0.150, velocidad_kmh: 45, icono: '🚚' }
+        ];
+
+        // ----------------------------------------------------
+        // CONFIGURACIÓN DE RUTA (Perú - Lima)
+        // ----------------------------------------------------
+        const puntoA = L.latLng(-12.1158, -77.0347); // Miraflores (A)
+        const puntoB = L.latLng(-12.0464, -77.0428); // Centro de Lima (B)
+        
+        let rutaCoordenadas = []; 
+        let marcadorSimulado = null;
+        let simulacionIntervalo = null;
+        let indiceActual = 0;
+        let map;
+        let routingControl;
+        const estadoSimulacionElement = document.getElementById('estado-simulacion');
+        const selectVehiculo = document.getElementById('tipoVehiculo');
+        
+        // ----------------------------------------------------
+        // INICIALIZACIÓN DEL MAPA
+        // ----------------------------------------------------
+        
+        function inicializarMapa() {
+            // Centrar el mapa en un punto intermedio de Lima, Perú
+            map = L.map('mapa-leaflet').setView([-12.05, -77.05], 13);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+
+            // Cargar las opciones del selector de vehículos
+            TIPOS_VEHICULO.forEach(vehiculo => {
+                const option = document.createElement('option');
+                option.value = vehiculo.id;
+                option.textContent = `${vehiculo.nombre} (${vehiculo.icono})`;
+                selectVehiculo.appendChild(option);
+            });
+
+            // Configurar el ruteo
+            routingControl = L.Routing.control({
+                waypoints: [puntoA, puntoB],
+                routeWhileDragging: false,
+                show: true, // Mostrar el panel de instrucciones de la ruta
+                addWaypoints: false,
+                language: 'es',
+                createMarker: function(i, waypoint, n) {
+                    // Personaliza los marcadores A y B
+                    if (i === 0) {
+                        return L.marker(waypoint.latLng, { icon: L.divIcon({className: 'leaflet-div-icon', html: 'A'}) }).bindPopup("Punto A: Miraflores");
+                    } else if (i === n - 1) {
+                        return L.marker(waypoint.latLng, { icon: L.divIcon({className: 'leaflet-div-icon', html: 'B'}) }).bindPopup("Punto B: Centro de Lima");
+                    }
+                    return null;
+                }
+            }).addTo(map);
+
+            // Capturar la ruta calculada para la simulación
+            routingControl.on('routesfound', function(e) {
+                const routes = e.routes;
+                if (routes.length > 0) {
+                    rutaCoordenadas = routes[0].coordinates; 
+                    estadoSimulacionElement.textContent = `Ruta calculada: ${routes[0].summary.totalTime} seg. de viaje estimado.`;
+                    
+                    // Inicializar el marcador simulado en el Punto A
+                    const vehiculoSeleccionado = obtenerVehiculoActual();
+                    marcadorSimulado = L.marker(rutaCoordenadas[0], { 
+                        icon: L.divIcon({className: 'leaflet-div-icon', html: vehiculoSeleccionado.icono, iconSize: [20, 20]})
+                    }).addTo(map).bindPopup(`Vehículo: ${vehiculoSeleccionado.nombre}`).openPopup();
+                }
+            });
+        }
+        
+        // Llama a la inicialización al cargar la página
+        window.onload = inicializarMapa;
+
+        // ----------------------------------------------------
+        // FUNCIONES DE SIMULACIÓN Y AUXILIARES
+        // ----------------------------------------------------
+        
+        function obtenerVehiculoActual() {
+            const idSeleccionado = parseInt(selectVehiculo.value);
+            return TIPOS_VEHICULO.find(v => v.id === idSeleccionado);
+        }
+
+        function iniciarSimulacion() {
+            if (rutaCoordenadas.length === 0) {
+                Swal.fire('Error', 'La ruta no se ha calculado correctamente. Intenta recargar la página.', 'error');
+                return;
+            }
+
+            if (simulacionIntervalo !== null) {
+                clearInterval(simulacionIntervalo); // Detener si ya estaba corriendo
+            }
+
+            const vehiculo = obtenerVehiculoActual();
+            const velocidadKmh = vehiculo.velocidad_kmh;
+            // Se asume 1 punto de ruta por cada 10 metros aprox. (Muy simplificado)
+            // Calculamos cuántos puntos saltar por intervalo (basado en la velocidad)
+            // Intervalo de 200ms (0.2s). Si velocidad es 60km/h = 16.67 m/s. 
+            // 16.67 * 0.2 = 3.33 metros/intervalo. Si 1 punto = 10m, saltaríamos 0.33 puntos.
+            // Para una simulación visual simple, usaremos un valor fijo que se vea bien.
+            const pasosPorIntervalo = Math.ceil(velocidadKmh / 20); // Valor ajustado visualmente
+            
+            indiceActual = 0;
+            estadoSimulacionElement.textContent = `Simulación iniciada con ${vehiculo.nombre} (${velocidadKmh} km/h)...`;
+
+            simulacionIntervalo = setInterval(() => {
+                if (indiceActual < rutaCoordenadas.length) {
+                    const nuevaPosicion = rutaCoordenadas[indiceActual];
+                    
+                    // Actualiza la posición y el icono del marcador
+                    marcadorSimulado.setLatLng(nuevaPosicion);
+                    marcadorSimulado.setIcon(L.divIcon({className: 'leaflet-div-icon', html: vehiculo.icono, iconSize: [20, 20]}));
+                    
+                    estadoSimulacionElement.textContent = `Moviéndose... ${vehiculo.nombre}. Posición: Lat ${nuevaPosicion.lat.toFixed(5)}, Lng ${nuevaPosicion.lng.toFixed(5)}.`;
+                    
+                    indiceActual += pasosPorIntervalo; 
+                } else {
+                    // Detener la simulación al llegar al final
+                    clearInterval(simulacionIntervalo);
+                    estadoSimulacionElement.textContent = "¡Entrega completada! Destino alcanzado.";
+                    marcadorSimulado.bindPopup(`¡Destino alcanzado! Total de ruta: ${routingControl.getPlan().getRouteNames()[0]}`).openPopup();
+                }
+            }, 200); // Mover cada 200 milisegundos
+        }
+        
+        function mostrarPropiedades() {
+            const vehiculo = obtenerVehiculoActual();
+            Swal.fire({
+                title: `Propiedades de ${vehiculo.icono} ${vehiculo.nombre}`,
+                html: `
+                    <ul>
+                        <li><strong>Capacidad Máx:</strong> ${vehiculo.capacidad_kg.toFixed(2)} kg</li>
+                        <li><strong>Consumo:</strong> ${vehiculo.consumo_lt_km.toFixed(3)} L/km</li>
+                        <li><strong>Velocidad Sim. Máx:</strong> ${vehiculo.velocidad_kmh} km/h</li>
+                    </ul>
+                `,
+                icon: 'info'
+            });
+        }
+    </script>
+</body>
+</html>

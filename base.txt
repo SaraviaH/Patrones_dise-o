@@ -1,0 +1,443 @@
+-- ============================================
+-- BASE DE DATOS SIMPLIFICADA - SAVAR EXPRESS
+-- Sistema de Gestión de Entregas con Dijkstra
+-- ============================================
+
+-- ============================================
+-- 1. GESTIÓN DE USUARIOS (Simplificada)
+-- ============================================
+
+CREATE TABLE USUARIOS (
+    ID SERIAL PRIMARY KEY,
+    NOMBRE VARCHAR(100) NOT NULL,
+    APELLIDO VARCHAR(100) NOT NULL,
+    EMAIL VARCHAR(150) NOT NULL UNIQUE,
+    TELEFONO VARCHAR(20),
+    PASSWORD_HASH VARCHAR(255) NOT NULL,
+    ROL VARCHAR(20) NOT NULL CHECK (ROL IN ('CLIENTE', 'CONDUCTOR', 'ADMIN')),
+    ACTIVO BOOLEAN DEFAULT TRUE,
+    FECHA_REGISTRO TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_usuarios_email ON USUARIOS(EMAIL);
+CREATE INDEX idx_usuarios_rol ON USUARIOS(ROL);
+
+-- ============================================
+-- 2. TIPOS DE VEHÍCULOS
+-- ============================================
+
+CREATE TABLE TIPOS_VEHICULO (
+    ID SERIAL PRIMARY KEY,
+    NOMBRE VARCHAR(50) NOT NULL UNIQUE,
+    CAPACIDAD_MAX_KG DECIMAL(8,2) NOT NULL,
+    CONSUMO_LITROS_KM DECIMAL(5,3) NOT NULL,
+    ACTIVO BOOLEAN DEFAULT TRUE
+);
+
+INSERT INTO TIPOS_VEHICULO (NOMBRE, CAPACIDAD_MAX_KG, CONSUMO_LITROS_KM) VALUES
+('Motocicleta', 30.00, 0.025),
+('Camioneta', 500.00, 0.090),
+('Camión', 1500.00, 0.150);
+
+-- ============================================
+-- 3. VEHÍCULOS
+-- ============================================
+
+CREATE TABLE VEHICULOS (
+    ID SERIAL PRIMARY KEY,
+    TIPO_VEHICULO_ID INTEGER NOT NULL REFERENCES TIPOS_VEHICULO(ID),
+    PLACA VARCHAR(10) NOT NULL UNIQUE,
+    MARCA VARCHAR(50),
+    MODELO VARCHAR(50),
+    ESTADO VARCHAR(20) DEFAULT 'DISPONIBLE' CHECK (ESTADO IN ('DISPONIBLE', 'EN_RUTA', 'MANTENIMIENTO')),
+    ACTIVO BOOLEAN DEFAULT TRUE
+);
+
+CREATE INDEX idx_vehiculos_estado ON VEHICULOS(ESTADO);
+
+-- ============================================
+-- 4. CONDUCTORES
+-- ============================================
+
+CREATE TABLE CONDUCTORES (
+    ID SERIAL PRIMARY KEY,
+    USUARIO_ID INTEGER NOT NULL UNIQUE REFERENCES USUARIOS(ID) ON DELETE CASCADE,
+    VEHICULO_ID INTEGER REFERENCES VEHICULOS(ID),
+    LICENCIA VARCHAR(20) NOT NULL UNIQUE,
+    ESTADO VARCHAR(20) DEFAULT 'DISPONIBLE' CHECK (ESTADO IN ('DISPONIBLE', 'EN_RUTA', 'DESCANSO')),
+    CALIFICACION DECIMAL(3,2) DEFAULT 5.00 CHECK (CALIFICACION BETWEEN 0 AND 5),
+    TOTAL_ENTREGAS INTEGER DEFAULT 0
+);
+
+CREATE INDEX idx_conductores_estado ON CONDUCTORES(ESTADO);
+
+-- ============================================
+-- 5. ZONAS (Nodos del Grafo)
+-- ============================================
+-- Ejecuta esto en tu base de datos PostgreSQL
+CREATE TABLE zonas (
+    ID SERIAL PRIMARY KEY,
+    NOMBRE VARCHAR(100) NOT NULL UNIQUE,
+    CODIGO VARCHAR(10) UNIQUE,
+    TIPO VARCHAR(20) DEFAULT 'ENTREGA' CHECK (TIPO IN ('ALMACEN', 'ENTREGA')),
+    LATITUD DECIMAL(10,8),
+    LONGITUD DECIMAL(11,8),
+    ACTIVO BOOLEAN DEFAULT TRUE
+);
+
+CREATE INDEX idx_zonas_tipo ON ZONAS(TIPO);
+CREATE INDEX idx_zonas_activo ON ZONAS(ACTIVO);
+
+-- ============================================
+-- 6. RUTAS (Aristas del Grafo)
+-- ============================================
+
+CREATE TABLE RUTAS (
+    ID SERIAL PRIMARY KEY,
+    ZONA_ORIGEN_ID INTEGER NOT NULL REFERENCES ZONAS(ID),
+    ZONA_DESTINO_ID INTEGER NOT NULL REFERENCES ZONAS(ID),
+    DISTANCIA_KM DECIMAL(8,2) NOT NULL CHECK (DISTANCIA_KM > 0),
+    TIEMPO_BASE_MIN INTEGER,
+    BIDIRECCIONAL BOOLEAN DEFAULT TRUE,
+    ACTIVO BOOLEAN DEFAULT TRUE,
+    CONSTRAINT uk_ruta UNIQUE (ZONA_ORIGEN_ID, ZONA_DESTINO_ID)
+);
+
+CREATE INDEX idx_rutas_origen ON RUTAS(ZONA_ORIGEN_ID);
+CREATE INDEX idx_rutas_destino ON RUTAS(ZONA_DESTINO_ID);
+
+-- Datos iniciales (según tu código Java)
+INSERT INTO RUTAS (ZONA_ORIGEN_ID, ZONA_DESTINO_ID, DISTANCIA_KM, TIEMPO_BASE_MIN) VALUES
+(1, 2, 10, 15),  -- Almacen -> Zona_Norte
+(1, 3, 15, 20),  -- Almacen -> Zona_Sur
+(2, 5, 5, 10),   -- Zona_Norte -> Zona_Centro
+(3, 5, 8, 15),   -- Zona_Sur -> Zona_Centro
+(5, 4, 6, 12);   -- Zona_Centro -> Zona_Este
+
+-- ============================================
+-- 7. ESTADOS DE TRÁFICO
+-- ============================================
+
+CREATE TABLE ESTADOS_TRAFICO (
+    ID SERIAL PRIMARY KEY,
+    NOMBRE VARCHAR(20) NOT NULL UNIQUE,
+    FACTOR_MULTIPLICADOR DECIMAL(4,2) NOT NULL,
+    ICONO VARCHAR(10)
+);
+
+INSERT INTO ESTADOS_TRAFICO (ID, NOMBRE, FACTOR_MULTIPLICADOR, ICONO) VALUES
+(1, 'FLUIDO', 1.0, '🟢'),
+(2, 'MODERADO', 1.5, '🟡'),
+(3, 'CONGESTIONADO', 3.0, '🔴');
+
+-- ============================================
+-- 8. TRÁFICO EN TIEMPO REAL (Pesos Dinámicos)
+-- ============================================
+
+CREATE TABLE TRAFICO_TIEMPO_REAL (
+    ID SERIAL PRIMARY KEY,
+    RUTA_ID INTEGER NOT NULL UNIQUE REFERENCES RUTAS(ID) ON DELETE CASCADE,
+    ESTADO_TRAFICO_ID INTEGER NOT NULL REFERENCES ESTADOS_TRAFICO(ID),
+    PESO_CALCULADO DECIMAL(8,2) NOT NULL,
+    FECHA_ACTUALIZACION TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_trafico_ruta ON TRAFICO_TIEMPO_REAL(RUTA_ID);
+
+-- Inicializar todas las rutas con tráfico FLUIDO
+INSERT INTO TRAFICO_TIEMPO_REAL (RUTA_ID, ESTADO_TRAFICO_ID, PESO_CALCULADO)
+SELECT R.ID, 1, R.DISTANCIA_KM * 1.0
+FROM RUTAS R;
+
+-- ============================================
+-- 9. ENVÍOS
+-- ============================================
+
+CREATE TABLE ENVIOS (
+    ID SERIAL PRIMARY KEY,
+    CODIGO_SEGUIMIENTO VARCHAR(20) NOT NULL UNIQUE,
+    CLIENTE_ID INTEGER NOT NULL REFERENCES USUARIOS(ID),
+    CONDUCTOR_ID INTEGER REFERENCES CONDUCTORES(ID),
+    VEHICULO_ID INTEGER REFERENCES VEHICULOS(ID),
+    
+    ZONA_ORIGEN_ID INTEGER NOT NULL REFERENCES ZONAS(ID),
+    ZONA_DESTINO_ID INTEGER NOT NULL REFERENCES ZONAS(ID),
+    
+    DIRECCION_DESTINO TEXT NOT NULL,
+    DESTINATARIO_NOMBRE VARCHAR(200) NOT NULL,
+    DESTINATARIO_TELEFONO VARCHAR(20),
+    
+    PESO_KG DECIMAL(8,2) NOT NULL CHECK (PESO_KG > 0),
+    DESCRIPCION TEXT,
+    
+    ESTADO VARCHAR(20) DEFAULT 'PENDIENTE' CHECK (ESTADO IN ('PENDIENTE', 'ASIGNADO', 'EN_RUTA', 'ENTREGADO', 'CANCELADO')),
+    
+    FECHA_SOLICITUD TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FECHA_ENTREGA TIMESTAMP,
+    
+    DISTANCIA_KM DECIMAL(8,2),
+    TIEMPO_ESTIMADO_HORAS DECIMAL(5,2),
+    COSTO_COMBUSTIBLE DECIMAL(10,2),
+    COSTO_TOTAL DECIMAL(10,2)
+);
+
+CREATE INDEX idx_envios_codigo ON ENVIOS(CODIGO_SEGUIMIENTO);
+CREATE INDEX idx_envios_estado ON ENVIOS(ESTADO);
+CREATE INDEX idx_envios_cliente ON ENVIOS(CLIENTE_ID);
+CREATE INDEX idx_envios_conductor ON ENVIOS(CONDUCTOR_ID);
+
+-- ============================================
+-- 10. RUTAS CALCULADAS (Resultado de Dijkstra)
+-- ============================================
+
+CREATE TABLE RUTAS_CALCULADAS (
+    ID SERIAL PRIMARY KEY,
+    ENVIO_ID INTEGER NOT NULL REFERENCES ENVIOS(ID) ON DELETE CASCADE,
+    SECUENCIA_ZONAS TEXT NOT NULL, -- JSON array: ["Almacen", "Zona_Norte", "Zona_Centro"]
+    DISTANCIA_TOTAL_KM DECIMAL(8,2) NOT NULL,
+    TIEMPO_ESTIMADO_HORAS DECIMAL(5,2) NOT NULL,
+    COSTO_COMBUSTIBLE DECIMAL(10,2),
+    FECHA_CALCULO TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_rutas_envio ON RUTAS_CALCULADAS(ENVIO_ID);
+
+-- ============================================
+-- 11. HISTORIAL DE ENTREGAS (Rastreo)
+-- ============================================
+
+CREATE TABLE HISTORIAL_ENTREGAS (
+    ID SERIAL PRIMARY KEY,
+    ENVIO_ID INTEGER NOT NULL REFERENCES ENVIOS(ID) ON DELETE CASCADE,
+    ESTADO VARCHAR(20) NOT NULL,
+    DESCRIPCION TEXT,
+    ZONA_ID INTEGER REFERENCES ZONAS(ID),
+    FECHA_HORA TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_historial_envio ON HISTORIAL_ENTREGAS(ENVIO_ID);
+
+-- ============================================
+-- 12. PRECIO DE COMBUSTIBLE
+-- ============================================
+
+CREATE TABLE PRECIO_COMBUSTIBLE (
+    ID SERIAL PRIMARY KEY,
+    PRECIO_POR_LITRO DECIMAL(6,2) NOT NULL,
+    FECHA_VIGENCIA DATE NOT NULL,
+    ACTIVO BOOLEAN DEFAULT TRUE
+);
+
+INSERT INTO PRECIO_COMBUSTIBLE (PRECIO_POR_LITRO, FECHA_VIGENCIA) VALUES
+(25.00, CURRENT_DATE);
+
+-- ============================================
+-- FUNCIONES Y TRIGGERS
+-- ============================================
+
+-- Generar código de seguimiento automático
+CREATE OR REPLACE FUNCTION generar_codigo_seguimiento()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.CODIGO_SEGUIMIENTO := 'SAV-' || TO_CHAR(CURRENT_DATE, 'YYYYMMDD') || '-' || LPAD(NEW.ID::TEXT, 6, '0');
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_generar_codigo
+BEFORE INSERT ON ENVIOS
+FOR EACH ROW
+EXECUTE FUNCTION generar_codigo_seguimiento();
+
+-- Actualizar estado de conductor automáticamente
+CREATE OR REPLACE FUNCTION actualizar_estado_conductor()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.ESTADO = 'EN_RUTA' AND OLD.ESTADO != 'EN_RUTA' THEN
+        UPDATE CONDUCTORES SET ESTADO = 'EN_RUTA' WHERE ID = NEW.CONDUCTOR_ID;
+        UPDATE VEHICULOS SET ESTADO = 'EN_RUTA' WHERE ID = NEW.VEHICULO_ID;
+    ELSIF NEW.ESTADO = 'ENTREGADO' THEN
+        UPDATE CONDUCTORES 
+        SET ESTADO = 'DISPONIBLE', TOTAL_ENTREGAS = TOTAL_ENTREGAS + 1 
+        WHERE ID = NEW.CONDUCTOR_ID;
+        UPDATE VEHICULOS SET ESTADO = 'DISPONIBLE' WHERE ID = NEW.VEHICULO_ID;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_actualizar_conductor
+AFTER UPDATE ON ENVIOS
+FOR EACH ROW
+EXECUTE FUNCTION actualizar_estado_conductor();
+
+-- Registrar cambios de estado en historial
+CREATE OR REPLACE FUNCTION registrar_historial()
+RETURNS TRIGGER AS $$
+BEGIN
+    INSERT INTO HISTORIAL_ENTREGAS (ENVIO_ID, ESTADO, DESCRIPCION)
+    VALUES (NEW.ID, NEW.ESTADO, 'Estado cambiado a: ' || NEW.ESTADO);
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_registrar_historial
+AFTER INSERT OR UPDATE OF ESTADO ON ENVIOS
+FOR EACH ROW
+EXECUTE FUNCTION registrar_historial();
+
+-- ============================================
+-- FUNCIONES ÚTILES
+-- ============================================
+
+-- Obtener peso actual de una ruta (para Dijkstra)
+CREATE OR REPLACE FUNCTION obtener_peso_ruta(p_ruta_id INTEGER)
+RETURNS DECIMAL AS $$
+DECLARE
+    v_peso DECIMAL;
+BEGIN
+    SELECT PESO_CALCULADO INTO v_peso
+    FROM TRAFICO_TIEMPO_REAL
+    WHERE RUTA_ID = p_ruta_id;
+    
+    RETURN COALESCE(v_peso, 999999);
+END;
+$$ LANGUAGE plpgsql;
+
+-- Actualizar tráfico de una ruta
+CREATE OR REPLACE FUNCTION actualizar_trafico(
+    p_ruta_id INTEGER,
+    p_estado_trafico_id INTEGER
+) RETURNS VOID AS $$
+DECLARE
+    v_distancia DECIMAL;
+    v_factor DECIMAL;
+BEGIN
+    SELECT R.DISTANCIA_KM, ET.FACTOR_MULTIPLICADOR
+    INTO v_distancia, v_factor
+    FROM RUTAS R, ESTADOS_TRAFICO ET
+    WHERE R.ID = p_ruta_id AND ET.ID = p_estado_trafico_id;
+    
+    UPDATE TRAFICO_TIEMPO_REAL
+    SET ESTADO_TRAFICO_ID = p_estado_trafico_id,
+        PESO_CALCULADO = v_distancia * v_factor,
+        FECHA_ACTUALIZACION = CURRENT_TIMESTAMP
+    WHERE RUTA_ID = p_ruta_id;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Calcular costo de combustible
+CREATE OR REPLACE FUNCTION calcular_costo_combustible(
+    p_distancia_km DECIMAL,
+    p_tipo_vehiculo_id INTEGER
+) RETURNS DECIMAL AS $$
+DECLARE
+    v_consumo DECIMAL;
+    v_precio DECIMAL;
+BEGIN
+    SELECT CONSUMO_LITROS_KM INTO v_consumo
+    FROM TIPOS_VEHICULO
+    WHERE ID = p_tipo_vehiculo_id;
+    
+    SELECT PRECIO_POR_LITRO INTO v_precio
+    FROM PRECIO_COMBUSTIBLE
+    WHERE ACTIVO = TRUE
+    ORDER BY FECHA_VIGENCIA DESC
+    LIMIT 1;
+    
+    RETURN ROUND(p_distancia_km * v_consumo * v_precio, 2);
+END;
+$$ LANGUAGE plpgsql;
+
+-- ============================================
+-- VISTAS ÚTILES
+-- ============================================
+
+-- Vista de rutas con tráfico actual
+CREATE OR REPLACE VIEW vista_rutas_trafico AS
+SELECT 
+    R.ID,
+    ZO.NOMBRE AS ORIGEN,
+    ZD.NOMBRE AS DESTINO,
+    R.DISTANCIA_KM,
+    ET.NOMBRE AS ESTADO_TRAFICO,
+    ET.ICONO,
+    TTR.PESO_CALCULADO,
+    R.BIDIRECCIONAL
+FROM RUTAS R
+INNER JOIN ZONAS ZO ON R.ZONA_ORIGEN_ID = ZO.ID
+INNER JOIN ZONAS ZD ON R.ZONA_DESTINO_ID = ZD.ID
+INNER JOIN TRAFICO_TIEMPO_REAL TTR ON R.ID = TTR.RUTA_ID
+INNER JOIN ESTADOS_TRAFICO ET ON TTR.ESTADO_TRAFICO_ID = ET.ID
+WHERE R.ACTIVO = TRUE;
+
+-- Vista de envíos completos
+CREATE OR REPLACE VIEW vista_envios AS
+SELECT 
+    E.ID,
+    E.CODIGO_SEGUIMIENTO,
+    E.ESTADO,
+    U.NOMBRE || ' ' || U.APELLIDO AS CLIENTE,
+    ZO.NOMBRE AS ORIGEN,
+    ZD.NOMBRE AS DESTINO,
+    E.PESO_KG,
+    E.DISTANCIA_KM,
+    E.COSTO_TOTAL,
+    E.FECHA_SOLICITUD,
+    C.USUARIO_ID AS CONDUCTOR_ID,
+    UC.NOMBRE || ' ' || UC.APELLIDO AS CONDUCTOR
+FROM ENVIOS E
+INNER JOIN USUARIOS U ON E.CLIENTE_ID = U.ID
+INNER JOIN ZONAS ZO ON E.ZONA_ORIGEN_ID = ZO.ID
+INNER JOIN ZONAS ZD ON E.ZONA_DESTINO_ID = ZD.ID
+LEFT JOIN CONDUCTORES C ON E.CONDUCTOR_ID = C.ID
+LEFT JOIN USUARIOS UC ON C.USUARIO_ID = UC.ID;
+
+-- Vista de conductores disponibles
+CREATE OR REPLACE VIEW vista_conductores_disponibles AS
+SELECT 
+    C.ID,
+    U.NOMBRE || ' ' || U.APELLIDO AS NOMBRE_COMPLETO,
+    C.ESTADO,
+    V.PLACA,
+    TV.NOMBRE AS TIPO_VEHICULO,
+    C.CALIFICACION,
+    C.TOTAL_ENTREGAS
+FROM CONDUCTORES C
+INNER JOIN USUARIOS U ON C.USUARIO_ID = U.ID
+LEFT JOIN VEHICULOS V ON C.VEHICULO_ID = V.ID
+LEFT JOIN TIPOS_VEHICULO TV ON V.TIPO_VEHICULO_ID = TV.ID
+WHERE C.ESTADO = 'DISPONIBLE';
+
+-- ============================================
+-- DATOS DE PRUEBA
+-- ============================================
+
+-- Usuarios de prueba
+INSERT INTO USUARIOS (NOMBRE, APELLIDO, EMAIL, TELEFONO, PASSWORD_HASH, ROL) VALUES
+('Juan', 'Pérez', 'juan@email.com', '987654321', '$2a$10$hash', 'CLIENTE'),
+('Carlos', 'López', 'carlos@email.com', '987654322', '$2a$10$hash', 'CONDUCTOR'),
+('Admin', 'Sistema', 'admin@savar.com', '987654323', '$2a$10$hash', 'ADMIN');
+
+-- Vehículos de prueba
+INSERT INTO VEHICULOS (TIPO_VEHICULO_ID, PLACA, MARCA, MODELO) VALUES
+(1, 'ABC-123', 'Honda', 'Wave'),
+(2, 'DEF-456', 'Toyota', 'Hilux');
+
+-- Conductor de prueba
+INSERT INTO CONDUCTORES (USUARIO_ID, VEHICULO_ID, LICENCIA) VALUES
+(2, 1, 'Q12345678');
+
+-- ============================================
+-- COMENTARIOS
+-- ============================================
+
+COMMENT ON TABLE ZONAS IS 'Nodos del grafo - Puntos de origen/destino';
+COMMENT ON TABLE RUTAS IS 'Aristas del grafo - Conexiones entre zonas';
+COMMENT ON TABLE TRAFICO_TIEMPO_REAL IS 'Pesos dinámicos para algoritmo Dijkstra';
+COMMENT ON TABLE ENVIOS IS 'Pedidos de entrega del sistema';
+COMMENT ON TABLE RUTAS_CALCULADAS IS 'Resultado del algoritmo Dijkstra';
+
+COMMENT ON FUNCTION obtener_peso_ruta IS 'Retorna el peso actual de una ruta para Dijkstra';
+COMMENT ON FUNCTION actualizar_trafico IS 'Actualiza el estado de tráfico de una ruta';
+COMMENT ON FUNCTION calcular_costo_combustible IS 'Calcula costo según distancia y tipo de vehículo';

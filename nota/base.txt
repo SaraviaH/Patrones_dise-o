@@ -1,0 +1,146 @@
+
+-- ============================================
+-- 1. GESTIÓN DE USUARIOS (Simplificada)
+-- ============================================
+
+CREATE TABLE USUARIOS (
+    ID SERIAL PRIMARY KEY,
+    NOMBRE VARCHAR(100) NOT NULL,
+    APELLIDO VARCHAR(100) NOT NULL,
+    foto_perfil TEXT,
+    EMAIL VARCHAR(150) NOT NULL UNIQUE,
+    TELEFONO VARCHAR(20),
+    PASSWORD_HASH VARCHAR(255) NOT NULL,
+    ROL VARCHAR(20) NOT NULL CHECK (ROL IN ('CLIENTE', 'CONDUCTOR', 'ADMIN')),
+    ACTIVO BOOLEAN DEFAULT TRUE,
+    FECHA_REGISTRO TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_usuarios_email ON USUARIOS(EMAIL);
+CREATE INDEX idx_usuarios_rol ON USUARIOS(ROL);
+
+-- ============================================
+-- 2. TIPOS DE VEHÍCULOS
+-- ============================================
+
+CREATE TABLE TIPOS_VEHICULO (
+    ID SERIAL PRIMARY KEY,
+    NOMBRE VARCHAR(50) NOT NULL UNIQUE,
+    CAPACIDAD_MAX_KG DECIMAL(8,2) NOT NULL,
+    CONSUMO_LITROS_KM DECIMAL(5,3) NOT NULL,
+    VELOCIDAD_PROMEDIO_KMH DECIMAL(5,2),
+    ACTIVO BOOLEAN DEFAULT TRUE
+);
+
+-- ============================================
+-- 3. VEHÍCULOS
+-- ============================================
+
+CREATE TABLE VEHICULOS (
+    ID SERIAL PRIMARY KEY,
+    TIPO_VEHICULO_ID INTEGER NOT NULL REFERENCES TIPOS_VEHICULO(ID),
+    PLACA VARCHAR(10) NOT NULL UNIQUE,
+    MARCA VARCHAR(50),
+    MODELO VARCHAR(50),
+    ESTADO VARCHAR(20) DEFAULT 'DISPONIBLE' CHECK (ESTADO IN ('DISPONIBLE', 'EN_RUTA', 'MANTENIMIENTO')),
+    ACTIVO BOOLEAN DEFAULT TRUE
+);
+
+CREATE INDEX idx_vehiculos_estado ON VEHICULOS(ESTADO);
+
+-- ============================================
+-- 4. CONDUCTORES
+-- ============================================
+
+CREATE TABLE CONDUCTORES (
+    ID SERIAL PRIMARY KEY,
+    USUARIO_ID INTEGER NOT NULL UNIQUE REFERENCES USUARIOS(ID) ON DELETE CASCADE,
+    VEHICULO_ID INTEGER REFERENCES VEHICULOS(ID),
+    LICENCIA VARCHAR(20) NOT NULL UNIQUE,
+    ESTADO VARCHAR(20) DEFAULT 'DISPONIBLE' CHECK (ESTADO IN ('DISPONIBLE', 'EN_RUTA', 'DESCANSO')),
+    CALIFICACION DECIMAL(3,2) DEFAULT 5.00 CHECK (CALIFICACION BETWEEN 0 AND 5),
+    TOTAL_ENTREGAS INTEGER DEFAULT 0
+);
+
+CREATE INDEX idx_conductores_estado ON CONDUCTORES(ESTADO);
+-- Ejecuta esto en tu base de datos PostgreSQL
+CREATE TABLE zonas (
+    ID SERIAL PRIMARY KEY,
+    NOMBRE VARCHAR(100) NOT NULL UNIQUE,
+    CODIGO VARCHAR(10) UNIQUE,
+    TIPO VARCHAR(20) DEFAULT 'ENTREGA' CHECK (TIPO IN ('ALMACEN', 'ENTREGA')),
+    LATITUD DECIMAL(10,8),
+    LONGITUD DECIMAL(11,8),
+    ACTIVO BOOLEAN DEFAULT TRUE
+);
+
+CREATE INDEX idx_zonas_tipo ON ZONAS(TIPO);
+CREATE INDEX idx_zonas_activo ON ZONAS(ACTIVO);
+
+select * from zonas;
+CREATE TABLE rutas (
+    id SERIAL PRIMARY KEY,
+    nombre VARCHAR(255) NOT NULL,
+    zona_origen_id INTEGER,
+    zona_destino_id INTEGER,
+    origen_nombre VARCHAR(255),
+    destino_nombre VARCHAR(255),
+    distancia NUMERIC(10,2),
+    tiempo_estimado INTEGER,
+    geometria TEXT,  -- Coordenadas como string JSON
+    datos_ruta TEXT, -- Todos los datos de la ruta como JSON string
+    numero_puntos INTEGER, -- Cantidad de puntos en la ruta
+    bbox_min_lat NUMERIC(10,6),
+    bbox_min_lng NUMERIC(10,6),
+    bbox_max_lat NUMERIC(10,6),
+    bbox_max_lng NUMERIC(10,6),
+    activo BOOLEAN DEFAULT TRUE,
+    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (zona_origen_id) REFERENCES zonas(id),
+    FOREIGN KEY (zona_destino_id) REFERENCES zonas(id)
+);
+
+-- Tabla de proveedores
+CREATE TABLE proveedores (
+    id SERIAL PRIMARY KEY,
+    nombre VARCHAR(200) NOT NULL,
+    contacto_nombre VARCHAR(150),
+    contacto_email VARCHAR(150),
+    contacto_telefono VARCHAR(20),
+    direccion TEXT,
+    tiempo_coordinacion INT NOT NULL DEFAULT 24, -- en horas
+    activo BOOLEAN DEFAULT true,
+    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabla de marcas
+CREATE TABLE marcas (
+    id SERIAL PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL UNIQUE,
+    descripcion TEXT,
+    activo BOOLEAN DEFAULT true
+);
+
+-- Tabla de relación proveedor-marca
+CREATE TABLE proveedor_marca (
+    proveedor_id INT REFERENCES proveedores(id) ON DELETE CASCADE,
+    marca_id INT REFERENCES marcas(id) ON DELETE CASCADE,
+    PRIMARY KEY (proveedor_id, marca_id)
+);
+
+-- Insertar datos de ejemplo
+INSERT INTO marcas (nombre, descripcion) VALUES 
+('HP', 'Hewlett-Packard - Equipos de computación'),
+('Dell', 'Dell Technologies - Computadoras y servidores'),
+('Lenovo', 'Lenovo Group - Equipos electrónicos'),
+('Samsung', 'Samsung Electronics - Dispositivos móviles'),
+('Logitech', 'Logitech International - Periféricos'),
+('Cisco', 'Cisco Systems - Equipos de red');
+select * from proveedores
+
+INSERT INTO proveedores (nombre, contacto_nombre, contacto_email, contacto_telefono, direccion, tiempo_coordinacion) VALUES
+('TechSolutions SA', 'Carlos Rodríguez', 'carlos@techsolutions.com', '+51 987654321', 'Av. Javier Prado 123, Lima', 24),
+('ElectroPro', 'María Fernández', 'maria@electropro.com', '+51 987123456', 'Calle Los Olivos 456, Arequipa', 48),
+('GlobalTech', 'Roberto Sánchez', 'roberto@globaltech.com', '+51 912345678', 'Av. La Marina 789, Trujillo', 36),
+('CompuMundo', 'Lucía Vargas', 'lucia@compumundo.com', '+51 976543210', 'Jr. Amazonas 321, Lima', 12);
+

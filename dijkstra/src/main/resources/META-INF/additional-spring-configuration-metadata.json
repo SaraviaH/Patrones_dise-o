@@ -1,0 +1,147 @@
+{"properties": [
+  {
+    "name": "cloudinary.cloud-name",
+    "type": "java.lang.String",
+    "description": "A description for 'cloudinary.cloud-name'"
+  },
+  {
+    "name": "cloudinary.api-key",
+    "type": "java.lang.String",
+    "description": "A description for 'cloudinary.api-key'"
+  },
+  {
+    "name": "cloudinary.api-secret",
+    "type": "java.lang.String",
+    "description": "A description for 'cloudinary.api-secret'"
+  },
+  {
+    "name": "\nspring.servlet.multipart.max-file-siz",
+    "type": "java.lang.String",
+    "description": "A description for '\nspring.servlet.multipart.max-file-siz'"
+  },
+  {
+    "name": "\nspring.servlet.multipart.max-request-siz",
+    "type": "java.lang.String",
+    "description": "A description for '\nspring.servlet.multipart.max-request-siz'"
+  },
+  {
+    "name": "\nspring.servlet.multipart.enable",
+    "type": "java.lang.String",
+    "description": "A description for '\nspring.servlet.multipart.enable'"
+  },
+  {
+    "name": "=\nspring.mail.ho",
+    "type": "java.lang.String",
+    "description": "A description for '=\nspring.mail.ho'"
+  },
+  {
+    "name": "7\nspring.mail.userna",
+    "type": "java.lang.String",
+    "description": "A description for '7\nspring.mail.userna'"
+  },
+  {
+    "name": "m\nspring.mail.po",
+    "type": "java.lang.String",
+    "description": "A description for 'm\nspring.mail.po'"
+  },
+  {
+    "name": "m\nspring.mail.passwo",
+    "type": "java.lang.String",
+    "description": "A description for 'm\nspring.mail.passwo'"
+  },
+  {
+    "name": "q\nspring.mail.properties.mail.smtp.au",
+    "type": "java.lang.String",
+    "description": "A description for 'q\nspring.mail.properties.mail.smtp.au'"
+  },
+  {
+    "name": "e\nspring.mail.properties.mail.smtp.starttls.enab",
+    "type": "java.lang.String",
+    "description": "A description for 'e\nspring.mail.properties.mail.smtp.starttls.enab'"
+  },
+  {
+    "name": "e\nspring.mail.properties.mail.smtp.starttls.requir",
+    "type": "java.lang.String",
+    "description": "A description for 'e\nspring.mail.properties.mail.smtp.starttls.requir'"
+  },
+  {
+    "name": "e\nspring.mail.properties.mail.smtp.connectiontimeo",
+    "type": "java.lang.String",
+    "description": "A description for 'e\nspring.mail.properties.mail.smtp.connectiontimeo'"
+  },
+  {
+    "name": "0\nspring.mail.properties.mail.smtp.writetimeo",
+    "type": "java.lang.String",
+    "description": "A description for '0\nspring.mail.properties.mail.smtp.writetimeo'"
+  },
+  {
+    "name": "0\nspring.mail.properties.mail.smtp.timeo",
+    "type": "java.lang.String",
+    "description": "A description for '0\nspring.mail.properties.mail.smtp.timeo'"
+  },
+  {
+    "name": "a\nspring.datasource.hikari.connection-timeo",
+    "type": "java.lang.String",
+    "description": "A description for 'a\nspring.datasource.hikari.connection-timeo'"
+  },
+  {
+    "name": "y\nspring.thymeleaf.check-template-locati",
+    "type": "java.lang.String",
+    "description": "A description for 'y\nspring.thymeleaf.check-template-locati'"
+  },
+  {
+    "name": "e\nspring.thymeleaf.pref",
+    "type": "java.lang.String",
+    "description": "A description for 'e\nspring.thymeleaf.pref'"
+  },
+  {
+    "name": "/\nspring.thymeleaf.suff",
+    "type": "java.lang.String",
+    "description": "A description for '/\nspring.thymeleaf.suff'"
+  },
+  {
+    "name": "l\nspring.thymeleaf.mo",
+    "type": "java.lang.String",
+    "description": "A description for 'l\nspring.thymeleaf.mo'"
+  },
+  {
+    "name": "L\nspring.thymeleaf.encodi",
+    "type": "java.lang.String",
+    "description": "A description for 'L\nspring.thymeleaf.encodi'"
+  },
+  {
+    "name": "8\nspring.thymeleaf.cac",
+    "type": "java.lang.String",
+    "description": "A description for '8\nspring.thymeleaf.cac'"
+  },
+  {
+    "name": "s\nspring.task.scheduling.pool.si",
+    "type": "java.lang.String",
+    "description": "A description for 's\nspring.task.scheduling.pool.si'"
+  },
+  {
+    "name": "g\nspring.task.scheduling.enabl",
+    "type": "java.lang.String",
+    "description": "A description for 'g\nspring.task.scheduling.enabl'"
+  },
+  {
+    "name": "s\nspring.jackson.serialization.max-string-leng",
+    "type": "java.lang.String",
+    "description": "A description for 's\nspring.jackson.serialization.max-string-leng'"
+  },
+  {
+    "name": "0\nlogging.level.org.springframework.w",
+    "type": "java.lang.String",
+    "description": "A description for '0\nlogging.level.org.springframework.w'"
+  },
+  {
+    "name": "o\nserver.servlet.context-pa",
+    "type": "java.lang.String",
+    "description": "A description for 'o\nserver.servlet.context-pa'"
+  },
+  {
+    "name": "/\nspring.mvc.log-request-detai",
+    "type": "java.lang.String",
+    "description": "A description for '/\nspring.mvc.log-request-detai'"
+  }
+]}

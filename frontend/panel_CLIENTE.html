@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Cliente - Gestión de Envíos</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Bootstrap y SweetAlert -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.8/dist/sweetalert2.min.css">
+    <!-- Leaflet para mapa -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    
+    <style>
+        #mapa-entrega {
+            height: 400px;
+            width: 100%;
+            border-radius: 10px;
+        }
+        .caja-item {
+            border: 2px dashed #ccc;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            background: #f9f9f9;
+        }
+        .caja-item:hover {
+            border-color: #3b82f6;
+            background: #f0f9ff;
+        }
+        .producto-item {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            padding: 10px;
+            margin: 5px 0;
+        }
+        .punto-entrada {
+            background: white;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .punto-entrada:hover {
+            border-color: #3b82f6;
+            background: #f0f9ff;
+        }
+        .punto-entrada.seleccionado {
+            border-color: #10b981;
+            background: #d1fae5;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div class="container mx-auto p-4">
+        <!-- Encabezado -->
+        <div class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-800">📦 Panel de Gestión de Envíos</h1>
+                <p class="text-gray-600" id="welcome-message">Bienvenido, <span id="user-name"></span></p>
+            </div>
+            <div>
+                <button id="logout-btn" class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded">
+                    Cerrar Sesión
+                </button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Panel Izquierdo: Crear Nuevo Envío -->
+            <div class="lg:col-span-2">
+                <div class="bg-white p-6 rounded-xl shadow-lg mb-6">
+                    <h2 class="text-2xl font-bold mb-4 text-blue-600">🚚 Crear Nuevo Envío</h2>
+                    
+                    <!-- Paso 1: Seleccionar Punto de Entrega -->
+                    <div class="mb-6">
+                        <h3 class="text-lg font-semibold mb-3">📍 Paso 1: Seleccionar Punto de Entrega</h3>
+                        
+                        <!-- Lista de puntos de entrega existentes -->
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Seleccionar punto existente:</label>
+                            <div id="select-puntos-existente" class="space-y-2 max-h-48 overflow-y-auto p-2 border rounded">
+                                <!-- Puntos se cargarán aquí -->
+                            </div>
+                        </div>
+                        
+                        <div class="text-center mb-4">
+                            <span class="text-gray-500">O</span>
+                        </div>
+                        
+                        <!-- Crear nuevo punto -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Buscar Dirección</label>
+                                <input type="text" id="buscar-direccion" 
+                                       class="w-full p-3 border rounded-lg" 
+                                       placeholder="Escribe una dirección...">
+                            </div>
+                            <div>
+                                <button id="usar-ubicacion-actual" 
+                                        class="w-full bg-green-500 hover:bg-green-600 text-white p-3 rounded-lg">
+                                    📍 Usar mi Ubicación Actual
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Mapa para seleccionar ubicación -->
+                        <div class="mt-4">
+                            <div id="mapa-entrega"></div>
+                            <p class="text-sm text-gray-500 mt-2">Haz clic en el mapa para seleccionar la ubicación exacta</p>
+                        </div>
+                        
+                        <!-- Formulario de coordenadas -->
+                        <div class="mt-4 grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Latitud</label>
+                                <input type="text" id="latitud-entrega" 
+                                       class="w-full p-2 border rounded" readonly>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Longitud</label>
+                                <input type="text" id="longitud-entrega" 
+                                       class="w-full p-2 border rounded" readonly>
+                            </div>
+                        </div>
+                        
+                        <!-- Nombre del punto de entrega -->
+                        <div class="mt-4">
+                            <label class="block text-sm font-medium text-gray-700">Nombre del Punto de Entrega</label>
+                            <input type="text" id="nombre-punto-entrega" 
+                                   class="w-full p-3 border rounded-lg" 
+                                   placeholder="Ej: Mi Casa, Oficina, etc.">
+                        </div>
+                        
+                        <button id="guardar-punto-entrega" 
+                                class="mt-4 w-full bg-blue-500 hover:bg-blue-600 text-white p-3 rounded-lg">
+                            💾 Guardar Punto de Entrega
+                        </button>
+                    </div>
+
+                    <!-- Paso 2: Agregar Cajas y Productos -->
+                    <div class="mb-6">
+                        <h3 class="text-lg font-semibold mb-3">📦 Paso 2: Agregar Cajas y Productos</h3>
+                        
+                        <!-- Lista de cajas -->
+                        <div id="lista-cajas">
+                            <!-- Caja 1 por defecto -->
+                            <div class="caja-item" data-caja-id="1">
+                                <div class="flex justify-between items-center mb-3">
+                                    <h4 class="font-bold text-lg">Caja #1</h4>
+                                    <button class="eliminar-caja text-red-500 hover:text-red-700" 
+                                            data-caja-id="1">
+                                        🗑️ Eliminar Caja
+                                    </button>
+                                </div>
+                                
+                                <!-- Peso de la caja -->
+                                <div class="mb-4">
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        Peso de la Caja (kg)
+                                    </label>
+                                    <input type="number" step="0.01" 
+                                           class="peso-caja w-full p-2 border rounded" 
+                                           placeholder="Ej: 5.50" min="0.01" required>
+                                </div>
+                                
+                                <!-- Dimensiones (opcional) -->
+                                <div class="mb-4">
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        Dimensiones (opcional)
+                                    </label>
+                                    <div class="grid grid-cols-3 gap-2">
+                                        <div>
+                                            <input type="number" step="0.1" 
+                                                   class="alto-caja w-full p-2 border rounded" 
+                                                   placeholder="Alto (cm)">
+                                        </div>
+                                        <div>
+                                            <input type="number" step="0.1" 
+                                                   class="ancho-caja w-full p-2 border rounded" 
+                                                   placeholder="Ancho (cm)">
+                                        </div>
+                                        <div>
+                                            <input type="number" step="0.1" 
+                                                   class="profundidad-caja w-full p-2 border rounded" 
+                                                   placeholder="Prof. (cm)">
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Productos en esta caja -->
+                                <div class="productos-caja">
+                                    <h5 class="font-semibold mb-2">Productos en esta caja:</h5>
+                                    <div id="productos-caja-1">
+                                        <!-- Productos se agregarán aquí -->
+                                    </div>
+                                    <button type="button" 
+                                            class="agregar-producto bg-gray-200 hover:bg-gray-300 text-gray-800 py-2 px-4 rounded mt-2"
+                                            data-caja-id="1">
+                                        ➕ Agregar Producto
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <button id="agregar-caja" 
+                                class="w-full bg-gray-200 hover:bg-gray-300 text-gray-800 py-3 rounded-lg mt-4">
+                            📦 Agregar Otra Caja
+                        </button>
+                    </div>
+
+                    <!-- Paso 3: Observaciones y Enviar -->
+                    <div>
+                        <h3 class="text-lg font-semibold mb-3">📝 Paso 3: Observaciones y Enviar</h3>
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                Observaciones (opcional)
+                            </label>
+                            <textarea id="observaciones-envio" 
+                                      class="w-full p-3 border rounded-lg" 
+                                      rows="3" 
+                                      placeholder="Instrucciones especiales, horarios preferidos, etc."></textarea>
+                        </div>
+                        
+                        <!-- Resumen del envío -->
+                        <div class="bg-blue-50 p-4 rounded-lg mb-4">
+                            <h4 class="font-bold text-lg mb-2">📊 Resumen del Envío</h4>
+                            <div id="resumen-envio">
+                                <p>Total de cajas: <span id="total-cajas">1</span></p>
+                                <p>Peso total estimado: <span id="peso-total">0</span> kg</p>
+                                <p>Productos totales: <span id="total-productos">0</span></p>
+                            </div>
+                        </div>
+                        
+                        <button id="crear-envio" 
+                                class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-lg text-lg">
+                            🚀 Crear Envío
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Derecho: Lista de Envíos y Puntos de Entrega -->
+            <div class="space-y-6">
+                <!-- Mis Puntos de Entrega -->
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-bold mb-4 text-purple-600">📍 Mis Puntos de Entrega</h2>
+                    <div id="lista-puntos-entrega" class="space-y-3 max-h-60 overflow-y-auto">
+                        <!-- Puntos de entrega se cargarán aquí -->
+                        <p class="text-gray-500 text-center">Cargando puntos de entrega...</p>
+                    </div>
+                </div>
+
+                <!-- Mis Envíos Recientes -->
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-bold mb-4 text-orange-600">📦 Mis Envíos Recientes</h2>
+                    <div id="lista-envios" class="space-y-3 max-h-96 overflow-y-auto">
+                        <!-- Envíos se cargarán aquí -->
+                        <p class="text-gray-500 text-center">Cargando envíos...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para agregar producto -->
+    <div id="modal-producto" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+        <div class="flex items-center justify-center min-h-screen">
+            <div class="bg-white p-6 rounded-xl shadow-xl w-full max-w-md">
+                <h3 class="text-xl font-bold mb-4">Agregar Producto</h3>
+                
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Seleccionar Marca</label>
+                    <select id="select-marca" class="w-full p-2 border rounded">
+                        <option value="">Selecciona una marca</option>
+                    </select>
+                </div>
+                
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Cantidad</label>
+                    <input type="number" id="cantidad-producto" 
+                           class="w-full p-2 border rounded" 
+                           min="1" value="1">
+                </div>
+                
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Descripción (opcional)</label>
+                    <input type="text" id="descripcion-producto" 
+                           class="w-full p-2 border rounded" 
+                           placeholder="Ej: Laptop HP 15-dw2000">
+                </div>
+                
+                <div class="flex justify-end gap-3">
+                    <button id="cancelar-producto" 
+                            class="bg-gray-300 hover:bg-gray-400 text-gray-800 py-2 px-4 rounded">
+                        Cancelar
+                    </button>
+                    <button id="guardar-producto" 
+                            class="bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded">
+                        Agregar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.8/dist/sweetalert2.all.min.js"></script>
+    <script>
+        // Variables globales
+        let usuario = null;
+        let clienteId = null;
+        let mapaEntrega = null;
+        let marcadorEntrega = null;
+        let cajaActual = 1;
+        let productoActual = 0;
+        let cajaSeleccionada = null;
+        let zonasCliente = [];
+        let marcasDisponibles = [];
+        let puntoEntregaSeleccionado = null;
+
+        // Inicialización
+        document.addEventListener('DOMContentLoaded', function() {
+            // Obtener datos del usuario
+            usuario = JSON.parse(localStorage.getItem('usuario'));
+            if (!usuario || usuario.rol !== 'CLIENTE') {
+                window.location.href = 'index.html';
+                return;
+            }
+            
+            clienteId = usuario.id;
+            document.getElementById('user-name').textContent = `${usuario.nombre} ${usuario.apellido}`;
+            
+            // Inicializar mapa
+            inicializarMapa();
+            
+            // Cargar datos iniciales
+            cargarMarcas();
+            cargarPuntosEntrega();
+            cargarEnvios();
+            
+            // Configurar eventos
+            configurarEventos();
+            
+            // Inicializar resumen
+            actualizarResumen();
+        });
+
+        function inicializarMapa() {
+            // Coordenadas por defecto (Lima)
+            mapaEntrega = L.map('mapa-entrega').setView([-12.0464, -77.0428], 13);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(mapaEntrega);
+            
+            // Evento click en el mapa
+            mapaEntrega.on('click', function(e) {
+                if (marcadorEntrega) {
+                    mapaEntrega.removeLayer(marcadorEntrega);
+                }
+                
+                marcadorEntrega = L.marker([e.latlng.lat, e.latlng.lng]).addTo(mapaEntrega);
+                document.getElementById('latitud-entrega').value = e.latlng.lat.toFixed(6);
+                document.getElementById('longitud-entrega').value = e.latlng.lng.toFixed(6);
+                
+                // Buscar dirección inversa
+                obtenerDireccionDesdeCoordenadas(e.latlng.lat, e.latlng.lng);
+            });
+        }
+
+        function obtenerDireccionDesdeCoordenadas(lat, lng) {
+            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.display_name) {
+                        document.getElementById('buscar-direccion').value = data.display_name;
+                    }
+                })
+                .catch(error => console.error('Error obteniendo dirección:', error));
+        }
+
+        function configurarEventos() {
+            // Usar ubicación actual
+            document.getElementById('usar-ubicacion-actual').addEventListener('click', function() {
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(function(position) {
+                        const lat = position.coords.latitude;
+                        const lng = position.coords.longitude;
+                        
+                        if (marcadorEntrega) {
+                            mapaEntrega.removeLayer(marcadorEntrega);
+                        }
+                        
+                        marcadorEntrega = L.marker([lat, lng]).addTo(mapaEntrega);
+                        mapaEntrega.setView([lat, lng], 15);
+                        
+                        document.getElementById('latitud-entrega').value = lat.toFixed(6);
+                        document.getElementById('longitud-entrega').value = lng.toFixed(6);
+                        
+                        // Reverse geocoding para obtener la dirección
+                        obtenerDireccionDesdeCoordenadas(lat, lng);
+                    });
+                } else {
+                    Swal.fire('Error', 'Geolocalización no soportada por tu navegador', 'error');
+                }
+            });
+
+            // Guardar punto de entrega
+            document.getElementById('guardar-punto-entrega').addEventListener('click', function() {
+                const nombre = document.getElementById('nombre-punto-entrega').value.trim();
+                const lat = document.getElementById('latitud-entrega').value;
+                const lng = document.getElementById('longitud-entrega').value;
+                
+                if (!nombre) {
+                    Swal.fire('Error', 'Por favor ingresa un nombre para el punto de entrega', 'error');
+                    return;
+                }
+                
+                if (!lat || !lng) {
+                    Swal.fire('Error', 'Por favor selecciona una ubicación en el mapa', 'error');
+                    return;
+                }
+                
+                const zonaData = {
+                    nombre: nombre,
+                    tipo: 'ENTREGA',
+                    latitud: parseFloat(lat),
+                    longitud: parseFloat(lng)
+                };
+                
+                guardarPuntoEntrega(zonaData);
+            });
+
+            // Agregar nueva caja
+            document.getElementById('agregar-caja').addEventListener('click', function() {
+                cajaActual++;
+                const nuevaCaja = crearNuevaCaja(cajaActual);
+                document.getElementById('lista-cajas').appendChild(nuevaCaja);
+                actualizarResumen();
+            });
+
+            // Crear envío
+            document.getElementById('crear-envio').addEventListener('click', function() {
+                crearEnvio();
+            });
+
+            // Logout
+            document.getElementById('logout-btn').addEventListener('click', function() {
+                localStorage.removeItem('usuario');
+                localStorage.removeItem('token');
+                window.location.href = 'index.html';
+            });
+
+            // Buscar dirección
+            document.getElementById('buscar-direccion').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    buscarDireccion();
+                }
+            });
+        }
+
+        function buscarDireccion() {
+            const direccion = document.getElementById('buscar-direccion').value;
+            if (!direccion) return;
+
+            fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(direccion)}&limit=1`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.length > 0) {
+                        const lat = parseFloat(data[0].lat);
+                        const lon = parseFloat(data[0].lon);
+                        
+                        if (marcadorEntrega) {
+                            mapaEntrega.removeLayer(marcadorEntrega);
+                        }
+                        
+                        marcadorEntrega = L.marker([lat, lon]).addTo(mapaEntrega);
+                        mapaEntrega.setView([lat, lon], 15);
+                        
+                        document.getElementById('latitud-entrega').value = lat.toFixed(6);
+                        document.getElementById('longitud-entrega').value = lon.toFixed(6);
+                    } else {
+                        Swal.fire('Error', 'No se encontró la dirección', 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error buscando dirección:', error);
+                    Swal.fire('Error', 'Error al buscar la dirección', 'error');
+                });
+        }
+
+        function crearNuevaCaja(id) {
+            const div = document.createElement('div');
+            div.className = 'caja-item';
+            div.setAttribute('data-caja-id', id);
+            
+            div.innerHTML = `
+                <div class="flex justify-between items-center mb-3">
+                    <h4 class="font-bold text-lg">Caja #${id}</h4>
+                    <button class="eliminar-caja text-red-500 hover:text-red-700" 
+                            data-caja-id="${id}">
+                        🗑️ Eliminar Caja
+                    </button>
+                </div>
+                
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Peso de la Caja (kg)
+                    </label>
+                    <input type="number" step="0.01" 
+                           class="peso-caja w-full p-2 border rounded" 
+                           placeholder="Ej: 5.50" min="0.01" required>
+                </div>
+                
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Dimensiones (opcional)
+                    </label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <input type="number" step="0.1" 
+                                   class="alto-caja w-full p-2 border rounded" 
+                                   placeholder="Alto (cm)">
+                        </div>
+                        <div>
+                            <input type="number" step="0.1" 
+                                   class="ancho-caja w-full p-2 border rounded" 
+                                   placeholder="Ancho (cm)">
+                        </div>
+                        <div>
+                            <input type="number" step="0.1" 
+                                   class="profundidad-caja w-full p-2 border rounded" 
+                                   placeholder="Prof. (cm)">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="productos-caja">
+                    <h5 class="font-semibold mb-2">Productos en esta caja:</h5>
+                    <div id="productos-caja-${id}"></div>
+                    <button type="button" 
+                            class="agregar-producto bg-gray-200 hover:bg-gray-300 text-gray-800 py-2 px-4 rounded mt-2"
+                            data-caja-id="${id}">
+                        ➕ Agregar Producto
+                    </button>
+                </div>
+            `;
+            
+            // Agregar eventos a los botones de la nueva caja
+            div.querySelector('.eliminar-caja').addEventListener('click', function() {
+                if (document.querySelectorAll('.caja-item').length > 1) {
+                    div.remove();
+                    actualizarResumen();
+                } else {
+                    Swal.fire('Error', 'Debe haber al menos una caja', 'error');
+                }
+            });
+            
+            div.querySelector('.agregar-producto').addEventListener('click', function() {
+                cajaSeleccionada = id;
+                abrirModalProducto();
+            });
+            
+            // Evento para actualizar peso
+            div.querySelector('.peso-caja').addEventListener('input', actualizarResumen);
+            
+            return div;
+        }
+
+        function abrirModalProducto() {
+            const modal = document.getElementById('modal-producto');
+            modal.classList.remove('hidden');
+            
+            // Limpiar formulario
+            document.getElementById('select-marca').value = '';
+            document.getElementById('cantidad-producto').value = 1;
+            document.getElementById('descripcion-producto').value = '';
+            
+            // Configurar botones del modal
+            document.getElementById('cancelar-producto').onclick = function() {
+                modal.classList.add('hidden');
+            };
+            
+            document.getElementById('guardar-producto').onclick = function() {
+                guardarProductoEnCaja();
+            };
+        }
+
+        function guardarProductoEnCaja() {
+            const marcaId = document.getElementById('select-marca').value;
+            const cantidad = document.getElementById('cantidad-producto').value;
+            const descripcion = document.getElementById('descripcion-producto').value;
+            
+            if (!marcaId) {
+                Swal.fire('Error', 'Por favor selecciona una marca', 'error');
+                return;
+            }
+            
+            if (!cantidad || cantidad < 1) {
+                Swal.fire('Error', 'Por favor ingresa una cantidad válida', 'error');
+                return;
+            }
+            
+            const marca = marcasDisponibles.find(m => m.id == marcaId);
+            if (!marca) {
+                Swal.fire('Error', 'Marca no encontrada', 'error');
+                return;
+            }
+            
+            productoActual++;
+            const productoDiv = document.createElement('div');
+            productoDiv.className = 'producto-item';
+            productoDiv.setAttribute('data-producto-id', productoActual);
+            productoDiv.setAttribute('data-marca-id', marcaId);
+            productoDiv.setAttribute('data-cantidad', cantidad);
+            productoDiv.setAttribute('data-descripcion', descripcion);
+            
+            productoDiv.innerHTML = `
+                <div class="flex justify-between items-center">
+                    <div>
+                        <strong>${marca.nombre}</strong>
+                        <p class="text-sm text-gray-600">Cantidad: ${cantidad}</p>
+                        ${descripcion ? `<p class="text-sm text-gray-600">${descripcion}</p>` : ''}
+                    </div>
+                    <button class="eliminar-producto text-red-500 hover:text-red-700 text-sm"
+                            data-producto-id="${productoActual}">
+                        ✕
+                    </button>
+                </div>
+            `;
+            
+            // Agregar evento para eliminar producto
+            productoDiv.querySelector('.eliminar-producto').addEventListener('click', function() {
+                productoDiv.remove();
+                actualizarResumen();
+            });
+            
+            document.getElementById(`productos-caja-${cajaSeleccionada}`).appendChild(productoDiv);
+            
+            // Cerrar modal
+            document.getElementById('modal-producto').classList.add('hidden');
+            
+            // Actualizar resumen
+            actualizarResumen();
+        }
+
+        function actualizarResumen() {
+            let totalCajas = 0;
+            let pesoTotal = 0;
+            let totalProductos = 0;
+            
+            document.querySelectorAll('.caja-item').forEach(caja => {
+                totalCajas++;
+                const pesoInput = caja.querySelector('.peso-caja');
+                if (pesoInput && pesoInput.value) {
+                    pesoTotal += parseFloat(pesoInput.value) || 0;
+                }
+                
+                // Contar productos en esta caja
+                const productos = caja.querySelectorAll('.producto-item');
+                productos.forEach(producto => {
+                    const cantidad = producto.getAttribute('data-cantidad') || 1;
+                    totalProductos += parseInt(cantidad);
+                });
+            });
+            
+            document.getElementById('total-cajas').textContent = totalCajas;
+            document.getElementById('peso-total').textContent = pesoTotal.toFixed(2);
+            document.getElementById('total-productos').textContent = totalProductos;
+        }
+
+        async function cargarMarcas() {
+            try {
+                // SIMULACIÓN - No tocar el backend real
+                marcasDisponibles = [
+                    { id: 1, nombre: 'Apple' },
+                    { id: 2, nombre: 'Samsung' },
+                    { id: 3, nombre: 'Sony' },
+                    { id: 4, nombre: 'HP' },
+                    { id: 5, nombre: 'Dell' },
+                    { id: 6, nombre: 'Lenovo' },
+                    { id: 7, nombre: 'Nike' },
+                    { id: 8, nombre: 'Adidas' }
+                ];
+                
+                const select = document.getElementById('select-marca');
+                select.innerHTML = '<option value="">Selecciona una marca</option>';
+                
+                marcasDisponibles.forEach(marca => {
+                    const option = document.createElement('option');
+                    option.value = marca.id;
+                    option.textContent = marca.nombre;
+                    select.appendChild(option);
+                });
+                
+            } catch (error) {
+                console.error('Error cargando marcas:', error);
+            }
+        }
+
+        function cargarSelectPuntosEntrega() {
+            const contenedor = document.getElementById('select-puntos-existente');
+            contenedor.innerHTML = '';
+            
+            if (zonasCliente.length === 0) {
+                contenedor.innerHTML = '<p class="text-gray-500 text-center p-4">No tienes puntos de entrega</p>';
+                return;
+            }
+            
+            zonasCliente.forEach(zona => {
+                const div = document.createElement('div');
+                div.className = 'punto-entrada';
+                div.setAttribute('data-zona-id', zona.id);
+                
+                div.innerHTML = `
+                    <p class="font-medium">${zona.nombre}</p>
+                    <p class="text-sm text-gray-500">${zona.codigo || 'Sin código'}</p>
+                    <p class="text-xs text-gray-400">Lat: ${zona.latitud.toFixed(4)}, Lng: ${zona.longitud.toFixed(4)}</p>
+                `;
+                
+                div.addEventListener('click', function() {
+                    // Remover selección anterior
+                    document.querySelectorAll('.punto-entrada').forEach(el => {
+                        el.classList.remove('seleccionado');
+                    });
+                    
+                    // Seleccionar este punto
+                    div.classList.add('seleccionado');
+                    puntoEntregaSeleccionado = zona;
+                    
+                    // Actualizar campos
+                    document.getElementById('nombre-punto-entrega').value = zona.nombre;
+                    document.getElementById('latitud-entrega').value = zona.latitud;
+                    document.getElementById('longitud-entrega').value = zona.longitud;
+                    
+                    // Actualizar mapa
+                    if (marcadorEntrega) {
+                        mapaEntrega.removeLayer(marcadorEntrega);
+                    }
+                    marcadorEntrega = L.marker([zona.latitud, zona.longitud]).addTo(mapaEntrega);
+                    mapaEntrega.setView([zona.latitud, zona.longitud], 15);
+                    
+                    // Buscar dirección
+                    obtenerDireccionDesdeCoordenadas(zona.latitud, zona.longitud);
+                });
+                
+                contenedor.appendChild(div);
+            });
+        }
+
+        async function cargarPuntosEntrega() {
+            try {
+                // SIMULACIÓN - No tocar el backend real
+                zonasCliente = [
+                    {
+                        id: 1,
+                        nombre: 'Casa Principal',
+                        codigo: 'ZONA-001',
+                        latitud: -12.0464,
+                        longitud: -77.0428,
+                        tipo: 'ENTREGA'
+                    },
+                    {
+                        id: 2,
+                        nombre: 'Oficina Central',
+                        codigo: 'ZONA-002',
+                        latitud: -12.0564,
+                        longitud: -77.0328,
+                        tipo: 'ENTREGA'
+                    },
+                    {
+                        id: 3,
+                        nombre: 'Almacén',
+                        codigo: 'ZONA-003',
+                        latitud: -12.0364,
+                        longitud: -77.0528,
+                        tipo: 'ENTREGA'
+                    }
+                ];
+                
+                // Actualizar lista principal
+                const lista = document.getElementById('lista-puntos-entrega');
+                lista.innerHTML = '';
+                
+                if (zonasCliente.length === 0) {
+                    lista.innerHTML = '<p class="text-gray-500 text-center">No tienes puntos de entrega</p>';
+                } else {
+                    zonasCliente.forEach(zona => {
+                        const div = document.createElement('div');
+                        div.className = 'p-3 border rounded hover:bg-gray-50 cursor-pointer';
+                        div.innerHTML = `
+                            <p class="font-medium">${zona.nombre}</p>
+                            <p class="text-sm text-gray-500">${zona.codigo}</p>
+                            <p class="text-xs text-gray-400">Lat: ${zona.latitud.toFixed(4)}, Lng: ${zona.longitud.toFixed(4)}</p>
+                        `;
+                        
+                        div.addEventListener('click', function() {
+                            // Centrar mapa en esta ubicación
+                            mapaEntrega.setView([zona.latitud, zona.longitud], 15);
+                            
+                            // Actualizar campos
+                            document.getElementById('nombre-punto-entrega').value = zona.nombre;
+                            document.getElementById('latitud-entrega').value = zona.latitud;
+                            document.getElementById('longitud-entrega').value = zona.longitud;
+                            
+                            // Actualizar marcador
+                            if (marcadorEntrega) {
+                                mapaEntrega.removeLayer(marcadorEntrega);
+                            }
+                            marcadorEntrega = L.marker([zona.latitud, zona.longitud]).addTo(mapaEntrega);
+                            
+                            // Buscar dirección
+                            obtenerDireccionDesdeCoordenadas(zona.latitud, zona.longitud);
+                        });
+                        
+                        lista.appendChild(div);
+                    });
+                }
+                
+                // Cargar select para crear envío
+                cargarSelectPuntosEntrega();
+                
+            } catch (error) {
+                console.error('Error cargando puntos de entrega:', error);
+            }
+        }
+
+        async function guardarPuntoEntrega(zonaData) {
+            try {
+                // SIMULACIÓN - No tocar el backend real
+                const nuevaZona = {
+                    id: zonasCliente.length + 1,
+                    nombre: zonaData.nombre,
+                    codigo: `ZONA-${String(zonasCliente.length + 1).padStart(3, '0')}`,
+                    latitud: zonaData.latitud,
+                    longitud: zonaData.longitud,
+                    tipo: 'ENTREGA'
+                };
+                
+                zonasCliente.push(nuevaZona);
+                
+                Swal.fire({
+                    title: '¡Éxito!',
+                    text: 'Punto de entrega guardado correctamente',
+                    icon: 'success',
+                    confirmButtonText: 'OK'
+                });
+                
+                // Recargar listas
+                cargarPuntosEntrega();
+                
+                // Seleccionar automáticamente el nuevo punto
+                puntoEntregaSeleccionado = nuevaZona;
+                
+                // Limpiar campos
+                document.getElementById('nombre-punto-entrega').value = '';
+                document.getElementById('buscar-direccion').value = '';
+                
+            } catch (error) {
+                Swal.fire('Error', 'Error al guardar el punto de entrega', 'error');
+            }
+        }
+
+        function simularCreacionEnvio(envioData) {
+            // SIMULACIÓN de creación de envío
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    const envioSimulado = {
+                        id: Math.floor(Math.random() * 1000) + 100,
+                        fechaCreacion: new Date().toISOString(),
+                        estado: 'PENDIENTE',
+                        zonaEntrega: puntoEntregaSeleccionado,
+                        totalCajas: envioData.cajas.length,
+                        pesoTotal: envioData.cajas.reduce((sum, caja) => sum + (caja.peso || 0), 0),
+                        observaciones: envioData.observaciones
+                    };
+                    resolve(envioSimulado);
+                }, 1000);
+            });
+        }
+
+        async function crearEnvio() {
+            // Validar punto de entrega seleccionado
+            if (!puntoEntregaSeleccionado) {
+                Swal.fire('Error', 'Debes seleccionar un punto de entrega de la lista', 'error');
+                return;
+            }
+            
+            // Validar que hay al menos una caja con productos
+            let cajasValidas = false;
+            let totalProductos = 0;
+            
+            document.querySelectorAll('.caja-item').forEach(caja => {
+                const productos = caja.querySelectorAll('.producto-item');
+                if (productos.length > 0) {
+                    cajasValidas = true;
+                    productos.forEach(producto => {
+                        const cantidad = producto.getAttribute('data-cantidad') || 1;
+                        totalProductos += parseInt(cantidad);
+                    });
+                }
+            });
+            
+            if (!cajasValidas) {
+                Swal.fire('Error', 'Debe haber al menos una caja con productos', 'error');
+                return;
+            }
+            
+            if (totalProductos === 0) {
+                Swal.fire('Error', 'Debe haber al menos un producto en total', 'error');
+                return;
+            }
+            
+            // Recolectar datos de las cajas
+            const cajas = [];
+            document.querySelectorAll('.caja-item').forEach(cajaDiv => {
+                const peso = parseFloat(cajaDiv.querySelector('.peso-caja').value);
+                const alto = parseFloat(cajaDiv.querySelector('.alto-caja').value) || null;
+                const ancho = parseFloat(cajaDiv.querySelector('.ancho-caja').value) || null;
+                const profundidad = parseFloat(cajaDiv.querySelector('.profundidad-caja').value) || null;
+                
+                // Recolectar productos de esta caja
+                const productos = [];
+                cajaDiv.querySelectorAll('.producto-item').forEach(productoDiv => {
+                    const marcaId = productoDiv.getAttribute('data-marca-id');
+                    const cantidad = productoDiv.getAttribute('data-cantidad');
+                    const descripcion = productoDiv.getAttribute('data-descripcion');
+                    
+                    const marca = marcasDisponibles.find(m => m.id == marcaId);
+                    
+                    if (marca) {
+                        productos.push({
+                            marcaId: parseInt(marcaId),
+                            marcaNombre: marca.nombre,
+                            cantidad: parseInt(cantidad) || 1,
+                            descripcion: descripcion || ''
+                        });
+                    }
+                });
+                
+                if (productos.length > 0 && peso) {
+                    cajas.push({
+                        peso: peso,
+                        alto: alto,
+                        ancho: ancho,
+                        profundidad: profundidad,
+                        productos: productos
+                    });
+                }
+            });
+            
+            if (cajas.length === 0) {
+                Swal.fire('Error', 'No hay cajas válidas para enviar', 'error');
+                return;
+            }
+            
+            const envioData = {
+                clienteId: clienteId,
+                zonaEntregaId: puntoEntregaSeleccionado.id,
+                zonaEntregaNombre: puntoEntregaSeleccionado.nombre,
+                observaciones: document.getElementById('observaciones-envio').value,
+                cajas: cajas
+            };
+            
+            // Mostrar carga
+            Swal.fire({
+                title: 'Creando envío...',
+                text: 'Por favor espera',
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+            
+            try {
+                // SIMULACIÓN - No tocar el backend real
+                const resultado = await simularCreacionEnvio(envioData);
+                
+                // Cerrar loading
+                Swal.close();
+                
+                // Mostrar notificación de éxito
+                Swal.fire({
+                    title: '¡Éxito!',
+                    html: `
+                        <div class="text-center">
+                            <h3 class="text-xl font-bold mb-4">✅ Envío creado correctamente</h3>
+                            <div class="bg-green-50 p-4 rounded-lg mb-4">
+                                <p><strong>ID del Envío:</strong> #${resultado.id}</p>
+                                <p><strong>Destino:</strong> ${resultado.zonaEntrega.nombre}</p>
+                                <p><strong>Cajas:</strong> ${resultado.totalCajas}</p>
+                                <p><strong>Peso total:</strong> ${resultado.pesoTotal.toFixed(2)} kg</p>
+                            </div>
+                            <p class="text-blue-600 font-semibold">📢 Tu envío será procesado en breve y recibirás una notificación cuando esté en camino.</p>
+                        </div>
+                    `,
+                    icon: 'success',
+                    confirmButtonText: 'Entendido',
+                    confirmButtonColor: '#10b981',
+                    allowOutsideClick: false
+                }).then((result) => {
+                    // Limpiar formulario
+                    limpiarFormularioEnvio();
+                    
+                    // Recargar lista de envíos
+                    cargarEnvios();
+                });
+                
+            } catch (error) {
+                Swal.fire('Error', 'Error al crear el envío', 'error');
+            }
+        }
+
+        function limpiarFormularioEnvio() {
+            // Limpiar cajas
+            document.getElementById('lista-cajas').innerHTML = '';
+            
+            // Agregar caja inicial
+            cajaActual = 1;
+            productoActual = 0;
+            document.getElementById('lista-cajas').appendChild(crearNuevaCaja(1));
+            
+            // Limpiar observaciones
+            document.getElementById('observaciones-envio').value = '';
+            
+            // Resetear punto seleccionado
+            puntoEntregaSeleccionado = null;
+            document.querySelectorAll('.punto-entrada').forEach(el => {
+                el.classList.remove('seleccionado');
+            });
+            
+            // Actualizar resumen
+            actualizarResumen();
+        }
+
+        async function cargarEnvios() {
+            try {
+                // SIMULACIÓN - No tocar el backend real
+                const enviosSimulados = [
+                    {
+                        id: 101,
+                        fechaCreacion: '2024-01-15T10:30:00',
+                        estado: 'ENTREGADO',
+                        zonaEntrega: { nombre: 'Casa Principal' },
+                        totalCajas: 2,
+                        pesoTotal: 8.5
+                    },
+                    {
+                        id: 102,
+                        fechaCreacion: '2024-01-18T14:20:00',
+                        estado: 'EN_RUTA',
+                        zonaEntrega: { nombre: 'Oficina Central' },
+                        totalCajas: 1,
+                        pesoTotal: 3.2
+                    },
+                    {
+                        id: 103,
+                        fechaCreacion: '2024-01-20T09:15:00',
+                        estado: 'PENDIENTE',
+                        zonaEntrega: { nombre: 'Almacén' },
+                        totalCajas: 3,
+                        pesoTotal: 12.8
+                    }
+                ];
+                
+                const lista = document.getElementById('lista-envios');
+                lista.innerHTML = '';
+                
+                if (enviosSimulados.length === 0) {
+                    lista.innerHTML = '<p class="text-gray-500 text-center">No tienes envíos registrados</p>';
+                    return;
+                }
+                
+                enviosSimulados.forEach(envio => {
+                    const div = document.createElement('div');
+                    div.className = 'p-3 border rounded hover:bg-gray-50';
+                    
+                    // Determinar color según estado
+                    let estadoColor = 'bg-gray-200 text-gray-800';
+                    let estadoTexto = envio.estado;
+                    
+                    if (envio.estado === 'EN_RUTA') {
+                        estadoColor = 'bg-blue-100 text-blue-800';
+                        estadoTexto = 'EN RUTA';
+                    } else if (envio.estado === 'ENTREGADO') {
+                        estadoColor = 'bg-green-100 text-green-800';
+                        estadoTexto = 'ENTREGADO';
+                    } else if (envio.estado === 'CANCELADO') {
+                        estadoColor = 'bg-red-100 text-red-800';
+                        estadoTexto = 'CANCELADO';
+                    } else if (envio.estado === 'PENDIENTE') {
+                        estadoColor = 'bg-yellow-100 text-yellow-800';
+                        estadoTexto = 'PENDIENTE';
+                    }
+                    
+                    const fecha = new Date(envio.fechaCreacion);
+                    const fechaFormateada = fecha.toLocaleDateString('es-ES', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                    
+                    div.innerHTML = `
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="font-medium">Envío #${envio.id}</p>
+                                <p class="text-sm text-gray-600">${fechaFormateada}</p>
+                                <p class="text-sm">${envio.zonaEntrega.nombre}</p>
+                            </div>
+                            <span class="px-2 py-1 rounded-full text-xs ${estadoColor}">
+                                ${estadoTexto}
+                            </span>
+                        </div>
+                        <div class="mt-2 text-sm text-gray-500">
+                            <p>${envio.totalCajas} cajas • ${envio.pesoTotal} kg</p>
+                        </div>
+                    `;
+                    
+                    lista.appendChild(div);
+                });
+                
+            } catch (error) {
+                console.error('Error cargando envíos:', error);
+            }
+        }
+    </script>
+</body>
+</html>

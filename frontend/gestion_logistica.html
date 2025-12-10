@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Zonas y Rutas de Entrega</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Bootstrap y SweetAlert -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.8/dist/sweetalert2.min.css">
+    
+    <!-- Leaflet y Leaflet Routing Machine -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.js"></script>
+
+    <style>
+        /* Estilos personalizados para la aplicación */
+        #mapa-leaflet {
+            height: 60vh;
+            min-height: 400px;
+            z-index: 10;
+        }
+        .leaflet-routing-container {
+            display: none;
+        }
+        .marker-icon {
+            background-color: #ef4444;
+            border: 2px solid #b91c1c;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            text-align: center;
+            line-height: 20px;
+            font-size: 10px;
+            font-weight: bold;
+            color: white;
+            opacity: 0.8;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
+            transition: all 0.2s ease-in-out;
+        }
+        .marker-icon-almacen {
+            background-color: #22c55e;
+            border: 2px solid #15803d;
+            border-radius: 8px;
+            line-height: 22px;
+            font-size: 12px;
+            width: 30px;
+            height: 30px;
+        }
+        .ruta-activa {
+            stroke: #3b82f6;
+            stroke-width: 6;
+            stroke-opacity: 0.7;
+            fill: none;
+            animation: pulse 2s infinite;
+        }
+        .ruta-inactiva {
+            stroke: #6b7280;
+            stroke-width: 4;
+            stroke-opacity: 0.5;
+            stroke-dasharray: 10, 5;
+            fill: none;
+        }
+        @keyframes pulse {
+            0% { stroke-opacity: 0.7; }
+            50% { stroke-opacity: 0.4; }
+            100% { stroke-opacity: 0.7; }
+        }
+        .estado-activo {
+            background-color: #dcfce7;
+            border-color: #22c55e;
+        }
+        .estado-inactivo {
+            background-color: #f3f4f6;
+            border-color: #9ca3af;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+
+    <div class="container mx-auto p-4 md:p-8">
+        <h1 class="text-3xl font-bold mb-6 text-gray-800 border-b pb-2">
+            Sistema de Gestión de Zonas y Rutas de Entrega
+        </h1>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            <!-- Panel de Gestión de Zonas y Rutas -->
+            <div class="lg:col-span-1 space-y-6">
+                
+                <!-- Búsqueda y Filtros -->
+                <div class="bg-white p-4 rounded-xl shadow-lg">
+                    <h2 class="text-lg font-semibold mb-3 text-purple-600">
+                        🔍 Buscar y Filtrar Rutas
+                    </h2>
+                    <div class="space-y-3">
+                        <input type="text" id="buscar-rutas" 
+                            class="w-full rounded-md border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500 p-2 border" 
+                            placeholder="Buscar por nombre...">
+                        
+                        <select id="filtro-estado" class="w-full rounded-md border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500 p-2 border bg-white">
+                            <option value="todas">Todas las rutas</option>
+                            <option value="activas">Solo activas</option>
+                            <option value="inactivas">Solo inactivas</option>
+                        </select>
+                        
+                        <button id="btn-aplicar-filtros" class="w-full py-2 px-4 bg-purple-600 text-white rounded-md hover:bg-purple-700 transition">
+                            Aplicar Filtros
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Gestión de Rutas -->
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-semibold mb-4 text-blue-600">
+                        🛣️ Gestionar Rutas
+                    </h2>
+                    <form id="form-nueva-ruta" class="space-y-4">
+                        <div>
+                            <label for="origen-ruta" class="block text-sm font-medium text-gray-700">Zona Origen</label>
+                            <select id="origen-ruta" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border bg-white">
+                                <option value="">Seleccione Origen</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="destino-ruta" class="block text-sm font-medium text-gray-700">Zona Destino</label>
+                            <select id="destino-ruta" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border bg-white">
+                                <option value="">Seleccione Destino</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label for="nombre-ruta" class="block text-sm font-medium text-gray-700">Nombre de la Ruta</label>
+                            <input type="text" id="nombre-ruta" required 
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border" 
+                                placeholder="Ruta Centro - Norte">
+                        </div>
+
+                        <button type="submit" class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-150 ease-in-out">
+                            🗺️ Calcular y Guardar Ruta
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Gestión de Zonas -->
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-semibold mb-4 text-red-500">
+                        📍 Agregar Nueva Zona
+                    </h2>
+                    <form id="form-nueva-zona" class="space-y-4">
+                        <p class="text-sm text-gray-500">ID de zona: Auto-generado</p>
+                        
+                        <div>
+                            <label for="nombre-zona" class="block text-sm font-medium text-gray-700">Nombre de la Zona</label>
+                            <input type="text" id="nombre-zona" required 
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 p-2 border">
+                        </div>
+                        
+                        <div>
+                            <label for="tipo-zona" class="block text-sm font-medium text-gray-700">Tipo</label>
+                            <select id="tipo-zona" required 
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 p-2 border bg-white">
+                                <option value="ENTREGA">Punto de Entrega</option>
+                                <option value="ALMACEN">Almacén (Origen)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="latitud-zona" class="block text-sm font-medium text-gray-700">Latitud</label>
+                            <input type="number" step="any" id="latitud-zona" required 
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 p-2 border" placeholder="-12.05">
+                        </div>
+
+                        <div>
+                            <label for="longitud-zona" class="block text-sm font-medium text-gray-700">Longitud</label>
+                            <input type="number" step="any" id="longitud-zona" required 
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 p-2 border" placeholder="-77.05">
+                        </div>
+                        
+                        <button type="submit" class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition duration-150 ease-in-out">
+                            💾 Guardar Zona
+                        </button>
+                    </form>
+                </div>
+            </div>
+            
+            <!-- Panel de Lista de Zonas y Mapa -->
+            <div class="lg:col-span-3 space-y-6">
+                
+                <!-- Mapa -->
+                <div class="bg-white p-4 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-semibold mb-2 text-gray-800">🗺️ Mapa de Zonas y Rutas</h2>
+                    <div id="mapa-leaflet" class="rounded-lg shadow-inner"></div>
+                    <p class="text-xs mt-2 text-gray-500">
+                        Haga clic en el mapa para obtener coordenadas.
+                    </p>
+                </div>
+
+                <!-- Lista de Rutas -->
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold text-gray-800">
+                            📋 Lista de Rutas
+                        </h2>
+                        <span class="text-sm text-gray-500" id="contador-rutas">0 rutas</span>
+                    </div>
+                    <div id="lista-rutas" class="space-y-3 max-h-96 overflow-y-auto">
+                        <p class="text-sm text-gray-500 text-center p-4">Cargando rutas...</p>
+                    </div>
+                </div>
+                
+                <!-- Lista de Zonas -->
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">
+                        📍 Lista de Zonas
+                    </h2>
+                    <div id="lista-zonas" class="space-y-3 max-h-56 overflow-y-auto">
+                        <p class="text-sm text-gray-500">Cargando puntos...</p>
+                    </div>
+                </div>
+
+            </div>
+            
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.8/dist/sweetalert2.all.min.js"></script>
+
+    <script>
+        // ----------------------------------------------------
+        // CONFIGURACIÓN DEL MAPA Y API
+        // ----------------------------------------------------
+        const API_BASE_URL = 'http://localhost:8080/api/zonas';
+        const API_RUTAS_URL = 'http://localhost:8080/api/rutas';
+        let map;
+        let marcadores = {};
+        let rutasEnMapa = [];
+        let rutasGuardadas = [];
+        const LIMA_CENTRO = [-12.0464, -77.0428];
+
+        // Estado de la aplicación
+        let estadoFiltro = 'todas';
+        let terminoBusqueda = '';
+
+        function inicializarMapa() {
+            map = L.map('mapa-leaflet').setView(LIMA_CENTRO, 12);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+
+            map.on('click', function(e) {
+                document.getElementById('latitud-zona').value = e.latlng.lat.toFixed(6);
+                document.getElementById('longitud-zona').value = e.latlng.lng.toFixed(6);
+                mostrarAlerta('Coordenadas capturadas', `Lat: ${e.latlng.lat.toFixed(6)}, Lng: ${e.latlng.lng.toFixed(6)}`, 'success', 1500);
+            });
+
+            cargarZonasDesdeBackend();
+            cargarRutasDesdeBackend();
+            configurarEventos();
+        }
+
+        function configurarEventos() {
+            // Búsqueda en tiempo real
+            document.getElementById('buscar-rutas').addEventListener('input', function(e) {
+                terminoBusqueda = e.target.value;
+                cargarRutasDesdeBackend();
+            });
+
+            // Filtro de estado
+            document.getElementById('filtro-estado').addEventListener('change', function(e) {
+                estadoFiltro = e.target.value;
+                cargarRutasDesdeBackend();
+            });
+
+            // Botón aplicar filtros
+            document.getElementById('btn-aplicar-filtros').addEventListener('click', function() {
+                cargarRutasDesdeBackend();
+            });
+        }
+
+        window.onload = inicializarMapa;
+
+        // ----------------------------------------------------
+        // FUNCIONES DE API - ZONAS
+        // ----------------------------------------------------
+
+        async function fetchZonas() {
+            try {
+                const response = await fetch(API_BASE_URL);
+                if (!response.ok) throw new Error('Error al cargar zonas');
+                return await response.json();
+            } catch (error) {
+                console.error('Error:', error);
+                mostrarSweetAlert('Error', 'No se pudieron cargar las zonas', 'error');
+                return [];
+            }
+        }
+
+        async function crearZona(zonaData) {
+            try {
+                const response = await fetch(API_BASE_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(zonaData)
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(errorText || 'Error al crear zona');
+                }
+                
+                return await response.json();
+            } catch (error) {
+                console.error('Error:', error);
+                throw error;
+            }
+        }
+
+        async function eliminarZona(id) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Error al eliminar zona');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                throw error;
+            }
+        }
+
+        // ----------------------------------------------------
+        // FUNCIONES DE API - RUTAS
+        // ----------------------------------------------------
+
+        async function fetchRutas() {
+            try {
+                let url = API_RUTAS_URL;
+                const params = new URLSearchParams();
+                
+                if (terminoBusqueda) {
+                    params.append('search', terminoBusqueda);
+                }
+                
+                if (estadoFiltro === 'activas') {
+                    params.append('activo', 'true');
+                } else if (estadoFiltro === 'inactivas') {
+                    params.append('activo', 'false');
+                }
+
+                if (params.toString()) {
+                    url += '?' + params.toString();
+                }
+
+                const response = await fetch(url);
+                if (!response.ok) throw new Error('Error al cargar rutas');
+                const rutas = await response.json();
+                
+                // Normalizar geometría
+                return rutas.map(ruta => {
+                    if (ruta.geometria && typeof ruta.geometria === 'string') {
+                        try {
+                            ruta.geometria = JSON.parse(ruta.geometria);
+                        } catch (e) {
+                            console.error('Error al parsear geometría:', e);
+                        }
+                    }
+                    return ruta;
+                });
+            } catch (error) {
+                console.error('Error:', error);
+                mostrarSweetAlert('Error', 'No se pudieron cargar las rutas', 'error');
+                return [];
+            }
+        }
+
+        async function crearRuta(rutaData) {
+            try {
+                const response = await fetch(API_RUTAS_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(rutaData)
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(errorText || 'Error al crear ruta');
+                }
+                
+                return await response.json();
+            } catch (error) {
+                console.error('Error:', error);
+                throw error;
+            }
+        }
+
+        async function eliminarRuta(id) {
+            try {
+                const response = await fetch(`${API_RUTAS_URL}/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Error al eliminar ruta');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                throw error;
+            }
+        }
+
+        async function toggleActivoRuta(id) {
+            try {
+                const response = await fetch(`${API_RUTAS_URL}/${id}/toggle-activo`, {
+                    method: 'PATCH'
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Error al cambiar estado de la ruta');
+                }
+                
+                return await response.json();
+            } catch (error) {
+                console.error('Error:', error);
+                throw error;
+            }
+        }
+
+        async function activarRuta(id) {
+            try {
+                const response = await fetch(`${API_RUTAS_URL}/${id}/activar`, {
+                    method: 'PATCH'
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Error al activar ruta');
+                }
+                
+                return await response.json();
+            } catch (error) {
+                console.error('Error:', error);
+                throw error;
+            }
+        }
+
+        async function desactivarRuta(id) {
+            try {
+                const response = await fetch(`${API_RUTAS_URL}/${id}/desactivar`, {
+                    method: 'PATCH'
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Error al desactivar ruta');
+                }
+                
+                return await response.json();
+            } catch (error) {
+                console.error('Error:', error);
+                throw error;
+            }
+        }
+
+        // ----------------------------------------------------
+        // FUNCIONES DE GESTIÓN
+        // ----------------------------------------------------
+
+        async function cargarZonasDesdeBackend() {
+            const zonas = await fetchZonas();
+            renderizarListaYMapa(zonas);
+            actualizarSelectoresRuta(zonas);
+        }
+
+        async function cargarRutasDesdeBackend() {
+            const rutas = await fetchRutas();
+            rutasGuardadas = rutas;
+            renderizarListaRutas(rutas);
+            actualizarContadorRutas(rutas);
+        }
+
+        async function agregarZona(zonaData) {
+            try {
+                const nuevaZona = await crearZona(zonaData);
+                mostrarSweetAlert('Éxito', `Zona "${nuevaZona.nombre}" guardada con ID ${nuevaZona.id}.`, 'success');
+                await cargarZonasDesdeBackend();
+            } catch (error) {
+                mostrarSweetAlert('Error', error.message, 'error');
+            }
+        }
+
+        async function eliminarZonaHandler(id) {
+            const result = await Swal.fire({
+                title: '¿Está seguro?',
+                text: "Esta acción no se puede deshacer",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar'
+            });
+
+            if (result.isConfirmed) {
+                try {
+                    await eliminarZona(id);
+                    mostrarSweetAlert('Eliminado', 'La zona ha sido eliminada.', 'success');
+                    await cargarZonasDesdeBackend();
+                } catch (error) {
+                    mostrarSweetAlert('Error', error.message, 'error');
+                }
+            }
+        }
+
+        async function agregarRuta(rutaData) {
+            try {
+                const response = await crearRuta(rutaData);
+                if (response.success) {
+                    mostrarSweetAlert('Éxito', response.message, 'success');
+                    await cargarRutasDesdeBackend();
+                    document.getElementById('nombre-ruta').value = '';
+                } else {
+                    mostrarSweetAlert('Error', response.message, 'error');
+                }
+            } catch (error) {
+                mostrarSweetAlert('Error', error.message, 'error');
+            }
+        }
+
+        async function eliminarRutaHandler(id) {
+            const result = await Swal.fire({
+                title: '¿Está seguro?',
+                text: "Esta acción eliminará permanentemente la ruta",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar'
+            });
+
+            if (result.isConfirmed) {
+                try {
+                    await eliminarRuta(id);
+                    mostrarSweetAlert('Eliminado', 'La ruta ha sido eliminada.', 'success');
+                    await cargarRutasDesdeBackend();
+                    limpiarRutasDelMapa();
+                } catch (error) {
+                    mostrarSweetAlert('Error', error.message, 'error');
+                }
+            }
+        }
+
+        async function toggleActivoHandler(id) {
+            try {
+                const response = await toggleActivoRuta(id);
+                if (response.success) {
+                    mostrarSweetAlert('Éxito', response.message, 'success');
+                    await cargarRutasDesdeBackend();
+                limpiarRutasDelMapa();
+                // Re-visualizar la ruta si estaba activa
+                    const rutaActualizada = rutasGuardadas.find(r => r.id === id);
+                    if (rutaActualizada && rutaActualizada.activo) {
+                        visualizarRutaEnMapa(id);
+                    }
+                } else {
+                    mostrarSweetAlert('Error', response.message, 'error');
+                }
+            } catch (error) {
+                mostrarSweetAlert('Error', error.message, 'error');
+            }
+        }
+
+        async function activarRutaHandler(id) {
+            try {
+                const response = await activarRuta(id);
+                if (response.success) {
+                    mostrarSweetAlert('Éxito', response.message, 'success');
+                    await cargarRutasDesdeBackend();
+                } else {
+                    mostrarSweetAlert('Error', response.message, 'error');
+                }
+            } catch (error) {
+                mostrarSweetAlert('Error', error.message, 'error');
+            }
+        }
+
+        async function desactivarRutaHandler(id) {
+            try {
+                const response = await desactivarRuta(id);
+                if (response.success) {
+                    mostrarSweetAlert('Éxito', response.message, 'success');
+                    await cargarRutasDesdeBackend();
+                    limpiarRutasDelMapa();
+                } else {
+                    mostrarSweetAlert('Error', response.message, 'error');
+                }
+            } catch (error) {
+                mostrarSweetAlert('Error', error.message, 'error');
+            }
+        }
+
+        // ----------------------------------------------------
+        // FUNCIONES DE RENDERIZADO
+        // ----------------------------------------------------
+
+        function actualizarSelectoresRuta(zonas) {
+            const origenSelect = document.getElementById('origen-ruta');
+            const destinoSelect = document.getElementById('destino-ruta');
+            
+            origenSelect.innerHTML = '<option value="">Seleccione Origen</option>';
+            destinoSelect.innerHTML = '<option value="">Seleccione Destino</option>';
+            
+            zonas.forEach(zona => {
+                const optionOrigen = document.createElement('option');
+                optionOrigen.value = zona.id;
+                optionOrigen.textContent = `${zona.nombre} (${zona.tipo === 'ALMACEN' ? 'ALM' : 'ENT'})`;
+                
+                const optionDestino = optionOrigen.cloneNode(true);
+                
+                origenSelect.appendChild(optionOrigen);
+                destinoSelect.appendChild(optionDestino);
+            });
+        }
+
+        function renderizarListaRutas(rutas) {
+            const listaDiv = document.getElementById('lista-rutas');
+            listaDiv.innerHTML = '';
+
+            if (rutas.length === 0) {
+                listaDiv.innerHTML = `
+                    <div class="text-center p-6 bg-gray-50 rounded-lg">
+                        <p class="text-gray-500">No se encontraron rutas</p>
+                        <p class="text-sm text-gray-400 mt-1">Intenta cambiar los filtros de búsqueda</p>
+                    </div>
+                `;
+                return;
+            }
+
+            rutas.forEach(ruta => {
+                const esActiva = ruta.activo;
+                const div = document.createElement('div');
+                div.className = `p-3 border rounded-lg transition-all duration-200 ${
+                    esActiva ? 'estado-activo hover:bg-green-50' : 'estado-inactivo hover:bg-gray-50'
+                }`;
+                
+                div.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div class="flex-grow">
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="font-semibold ${esActiva ? 'text-green-700' : 'text-gray-500'}">
+                                    ${ruta.nombre}
+                                </span>
+                                <span class="text-xs px-2 py-1 rounded-full ${
+                                    esActiva ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'
+                                }">
+                                    ${esActiva ? 'ACTIVA' : 'INACTIVA'}
+                                </span>
+                            </div>
+                            <p class="text-sm text-gray-600 mb-1">
+                                🚩 ${ruta.origen_nombre || ruta.origenNombre} → 🎯 ${ruta.destino_nombre || ruta.destinoNombre}
+                            </p>
+                            <div class="flex gap-4 text-xs text-gray-500">
+                                <span>📏 ${ruta.distancia} km</span>
+                                <span>⏱️ ${ruta.tiempo_estimado || ruta.tiempoEstimado} min</span>
+                                <span>📍 ${ruta.numero_puntos || 'N/A'} puntos</span>
+                            </div>
+                            ${ruta.fecha_creacion ? `
+                                <p class="text-xs text-gray-400 mt-1">
+                                    Creada: ${new Date(ruta.fecha_creacion).toLocaleDateString()}
+                                </p>
+                            ` : ''}
+                        </div>
+                        <div class="flex flex-col gap-1 ml-3">
+                            <button onclick="visualizarRutaEnMapa(${ruta.id})" 
+                                class="p-1 rounded text-blue-600 hover:bg-blue-100 transition" 
+                                title="Ver en mapa">
+                                👁️
+                            </button>
+                            <button onclick="toggleActivoHandler(${ruta.id})" 
+                                class="p-1 rounded ${esActiva ? 'text-yellow-600 hover:bg-yellow-100' : 'text-green-600 hover:bg-green-100'} transition" 
+                                title="${esActiva ? 'Desactivar' : 'Activar'}">
+                                ${esActiva ? '⏸️' : '▶️'}
+                            </button>
+                            <button onclick="eliminarRutaHandler(${ruta.id})" 
+                                class="p-1 rounded text-red-600 hover:bg-red-100 transition" 
+                                title="Eliminar">
+                                🗑️
+                            </button>
+                        </div>
+                    </div>
+                `;
+                listaDiv.appendChild(div);
+            });
+        }
+
+        function actualizarContadorRutas(rutas) {
+            const contador = document.getElementById('contador-rutas');
+            const activas = rutas.filter(r => r.activo).length;
+            const inactivas = rutas.filter(r => !r.activo).length;
+            contador.textContent = `${rutas.length} rutas (${activas} activas, ${inactivas} inactivas)`;
+        }
+
+        function renderizarListaYMapa(zonas) {
+            const listaDiv = document.getElementById('lista-zonas');
+            listaDiv.innerHTML = '';
+            
+            Object.values(marcadores).forEach(marker => {
+                map.removeLayer(marker);
+            });
+            marcadores = {};
+
+            if (zonas.length === 0) {
+                listaDiv.innerHTML = '<p class="text-center text-gray-400 p-4">No hay zonas definidas. Agrega una nueva.</p>';
+                return;
+            }
+
+            zonas.forEach(zona => {
+                const listItem = crearElementoLista(zona);
+                listaDiv.appendChild(listItem);
+                añadirMarcador(zona);
+            });
+        }
+
+        function crearElementoLista(zona) {
+            const div = document.createElement('div');
+            div.className = 'flex justify-between items-center p-3 border rounded-lg bg-gray-50 hover:bg-red-50 transition duration-150';
+            
+            const icono = zona.tipo === 'ALMACEN' ? '🏭' : '📦';
+
+            div.innerHTML = `
+                <div class="flex-grow">
+                    <p class="font-medium text-gray-800">${icono} ${zona.nombre} (${zona.codigo})</p>
+                    <p class="text-xs text-gray-500">Lat: ${zona.latitud.toFixed(4)}, Lng: ${zona.longitud.toFixed(4)}</p>
+                </div>
+                <button onclick="eliminarZonaHandler(${zona.id})" class="ml-4 p-1 rounded-full text-red-600 hover:bg-red-200 transition" title="Eliminar zona">
+                    🗑️
+                </button>
+            `;
+            return div;
+        }
+
+        function añadirMarcador(zona) {
+            const isAlmacen = zona.tipo === 'ALMACEN';
+            
+            const customIcon = L.divIcon({
+                className: `marker-icon ${isAlmacen ? 'marker-icon-almacen' : ''}`,
+                html: isAlmacen ? 'ALM' : 'ENT',
+                iconSize: isAlmacen ? [30, 30] : [24, 24],
+                iconAnchor: isAlmacen ? [15, 30] : [12, 24]
+            });
+
+            const marker = L.marker([zona.latitud, zona.longitud], { icon: customIcon }).addTo(map);
+
+            marker.bindPopup(`
+                <div class="p-2">
+                    <p class="font-bold">${zona.nombre}</p>
+                    <p class="text-sm">Código: ${zona.codigo}</p>
+                    <p class="text-xs text-gray-500">Tipo: ${isAlmacen ? 'Almacén' : 'Entrega'}</p>
+                    <button onclick="mostrarRutasDesdeZona(${zona.id})" 
+                            class="mt-2 w-full bg-blue-500 text-white py-1 px-2 rounded text-xs hover:bg-blue-600 transition">
+                        Ver Rutas Desde Aquí
+                    </button>
+                </div>
+            `);
+
+            marcadores[zona.id] = marker;
+        }
+
+        // ----------------------------------------------------
+        // FUNCIONES DE RUTAS EN EL MAPA
+        // ----------------------------------------------------
+
+        function limpiarRutasDelMapa() {
+            rutasEnMapa.forEach(ruta => {
+                if (map.hasLayer(ruta)) {
+                    map.removeLayer(ruta);
+                }
+            });
+            rutasEnMapa = [];
+        }
+
+        async function visualizarRutaEnMapa(rutaId) {
+            const ruta = rutasGuardadas.find(r => r.id === rutaId);
+            
+            if (!ruta) {
+                mostrarSweetAlert('Error', 'No se pudo encontrar la ruta.', 'error');
+                return;
+            }
+            
+            limpiarRutasDelMapa();
+            
+            if (ruta.geometria && ruta.geometria.length > 0) {
+                const esActiva = ruta.activo;
+                const polyline = L.polyline(ruta.geometria, {
+                    color: esActiva ? '#3b82f6' : '#6b7280',
+                    weight: esActiva ? 6 : 4,
+                    opacity: esActiva ? 0.7 : 0.5,
+                    className: esActiva ? 'ruta-activa' : 'ruta-inactiva'
+                }).addTo(map);
+                
+                rutasEnMapa.push(polyline);
+                map.fitBounds(polyline.getBounds());
+                
+                let infoExtra = '';
+                if (ruta.numero_puntos) {
+                    infoExtra = ` | Puntos: ${ruta.numero_puntos}`;
+                }
+                
+                mostrarSweetAlert(
+                    'Ruta Visualizada', 
+                    `Ruta: ${ruta.nombre} | Distancia: ${ruta.distancia} km | Tiempo: ${ruta.tiempo_estimado || ruta.tiempoEstimado} min${infoExtra}`,
+                    'info'
+                );
+            } else {
+                const zonas = await fetchZonas();
+                const origen = zonas.find(z => z.id === (ruta.zona_origen_id || ruta.zonaOrigenId));
+                const destino = zonas.find(z => z.id === (ruta.zona_destino_id || ruta.zonaDestinoId));
+                
+                if (!origen || !destino) {
+                    mostrarSweetAlert('Error', 'No se pudieron encontrar las zonas de la ruta.', 'error');
+                    return;
+                }
+                
+                calcularYMostrarRuta(origen, destino, true, ruta.nombre);
+            }
+        }
+
+        function mostrarRutasDesdeZona(zonaId) {
+            const rutasDesdeZona = rutasGuardadas.filter(r => 
+                (r.zona_origen_id || r.zonaOrigenId) === zonaId && r.activo
+            );
+            
+            if (rutasDesdeZona.length === 0) {
+                mostrarSweetAlert('Información', 'No hay rutas activas que partan de esta zona.', 'info');
+                return;
+            }
+            
+            limpiarRutasDelMapa();
+            
+            rutasDesdeZona.forEach(ruta => {
+                if (ruta.geometria && ruta.geometria.length > 0) {
+                    const polyline = L.polyline(ruta.geometria, {
+                        color: '#3b82f6',
+                        weight: 4,
+                        opacity: 0.5
+                    }).addTo(map);
+                    rutasEnMapa.push(polyline);
+                }
+            });
+            
+            const grupo = L.featureGroup(rutasEnMapa);
+            map.fitBounds(grupo.getBounds());
+            
+            mostrarSweetAlert('Rutas Visualizadas', `Mostrando ${rutasDesdeZona.length} ruta(s) desde esta zona.`, 'info');
+        }
+
+        function calcularYMostrarRuta(origen, destino, esVisualizacion = false, nombreRuta = '') {
+            const routingControl = L.Routing.control({
+                waypoints: [
+                    L.latLng(origen.latitud, origen.longitud),
+                    L.latLng(destino.latitud, destino.longitud)
+                ],
+                routeWhileDragging: false,
+                show: false,
+                addWaypoints: false,
+                fitSelectedRoutes: !esVisualizacion,
+                lineOptions: {
+                    styles: [{color: '#3b82f6', weight: 6, opacity: 0.7}]
+                },
+                createMarker: function() { return null; }
+            }).addTo(map);
+
+            routingControl.on('routesfound', function(e) {
+                const routes = e.routes;
+                const route = routes[0];
+                
+                const coordenadas = route.coordinates.map(coord => {
+                    return [coord.lat, coord.lng];
+                });
+                
+                const distanciaKm = (route.summary.totalDistance / 1000).toFixed(2);
+                const tiempoMin = Math.ceil(route.summary.totalTime / 60);
+                
+                // Calcular bounding box
+                const lats = coordenadas.map(coord => coord[0]);
+                const lngs = coordenadas.map(coord => coord[1]);
+                const bbox_min_lat = Math.min(...lats);
+                const bbox_min_lng = Math.min(...lngs);
+                const bbox_max_lat = Math.max(...lats);
+                const bbox_max_lng = Math.max(...lngs);
+
+                // Preparar datos completos de la ruta
+                const datosRutaCompleta = {
+                    instrucciones: route.instructions.map(inst => ({
+                        texto: inst.text,
+                        distancia: inst.distance,
+                        tiempo: inst.time,
+                        tipo: inst.type,
+                        direccion: inst.direction
+                    })),
+                    resumen: {
+                        distanciaTotal: route.summary.totalDistance,
+                        tiempoTotal: route.summary.totalTime,
+                        waypoints: route.waypoints.map(wp => ({
+                            lat: wp.latLng.lat,
+                            lng: wp.latLng.lng,
+                            nombre: wp.name
+                        }))
+                    },
+                    geometria: {
+                        tipo: "LineString",
+                        coordenadas: coordenadas
+                    },
+                    bbox: route.bbox,
+                    propiedades: {
+                        nombre: nombreRuta,
+                        origen: origen.nombre,
+                        destino: destino.nombre,
+                        distancia_km: parseFloat(distanciaKm),
+                        tiempo_minutos: tiempoMin,
+                        numero_puntos: coordenadas.length,
+                        fecha_calculo: new Date().toISOString()
+                    }
+                };
+
+                if (!esVisualizacion) {
+                    const nombre = document.getElementById('nombre-ruta').value.trim() || `Ruta ${origen.nombre} - ${destino.nombre}`;
+                    
+                    const rutaData = {
+                        zona_origen_id: origen.id,
+                        zona_destino_id: destino.id,
+                        nombre: nombre,
+                        distancia: parseFloat(distanciaKm),
+                        tiempo_estimado: tiempoMin,
+                        origen_nombre: origen.nombre,
+                        destino_nombre: destino.nombre,
+                        geometria: JSON.stringify(coordenadas),
+                        datos_ruta: JSON.stringify(datosRutaCompleta),
+                        numero_puntos: coordenadas.length,
+                        bbox_min_lat: bbox_min_lat,
+                        bbox_min_lng: bbox_min_lng,
+                        bbox_max_lat: bbox_max_lat,
+                        bbox_max_lng: bbox_max_lng
+                    };
+                    
+                    console.log('Enviando datos completos de ruta:', rutaData);
+                    agregarRuta(rutaData);
+                }
+                
+                rutasEnMapa.push(routingControl);
+                
+                if (esVisualizacion) {
+                    mostrarSweetAlert('Ruta Visualizada', `Ruta: ${nombreRuta} | Distancia: ${distanciaKm} km | Tiempo estimado: ${tiempoMin} min`, 'info');
+                }
+            });
+            
+            routingControl.on('routingerror', function(e) {
+                mostrarSweetAlert('Error', 'No se pudo calcular la ruta. Verifique las ubicaciones.', 'error');
+            });
+        }
+
+        // ----------------------------------------------------
+        // MANEJO DE FORMULARIOS
+        // ----------------------------------------------------
+
+        document.getElementById('form-nueva-zona').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const nombre = document.getElementById('nombre-zona').value.trim();
+            const tipo = document.getElementById('tipo-zona').value;
+            const lat = parseFloat(document.getElementById('latitud-zona').value);
+            const lng = parseFloat(document.getElementById('longitud-zona').value);
+
+            if (!nombre || isNaN(lat) || isNaN(lng)) {
+                mostrarSweetAlert('Advertencia', 'Por favor, complete todos los campos de Nombre, Latitud y Longitud.', 'warning');
+                return;
+            }
+
+            const nuevaZona = {
+                nombre: nombre,
+                tipo: tipo,
+                latitud: lat,
+                longitud: lng
+            };
+            
+            agregarZona(nuevaZona);
+            
+            document.getElementById('nombre-zona').value = '';
+            document.getElementById('tipo-zona').value = 'ENTREGA';
+        });
+
+        document.getElementById('form-nueva-ruta').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const origenId = parseInt(document.getElementById('origen-ruta').value);
+            const destinoId = parseInt(document.getElementById('destino-ruta').value);
+
+            if (!origenId || !destinoId) {
+                mostrarSweetAlert('Advertencia', 'Debe seleccionar un origen y un destino.', 'warning');
+                return;
+            }
+
+            if (origenId === destinoId) {
+                mostrarSweetAlert('Advertencia', 'Origen y Destino no pueden ser la misma zona.', 'warning');
+                return;
+            }
+
+            fetchZonas().then(zonas => {
+                const origen = zonas.find(z => z.id === origenId);
+                const destino = zonas.find(z => z.id === destinoId);
+                
+                if (!origen || !destino) {
+                    mostrarSweetAlert('Error', 'Error al obtener datos de las zonas.', 'error');
+                    return;
+                }
+                
+                limpiarRutasDelMapa();
+                calcularYMostrarRuta(origen, destino);
+            });
+        });
+
+        // ----------------------------------------------------
+        // UTILIDADES
+        // ----------------------------------------------------
+        
+        function mostrarAlerta(title, text, type, duration = 2500) {
+            const colors = {
+                'success': 'bg-green-500', 
+                'error': 'bg-red-600', 
+                'warning': 'bg-yellow-500', 
+                'info': 'bg-blue-500'
+            };
+            
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `${colors[type]} text-white p-3 rounded-lg shadow-xl fixed bottom-4 right-4 z-50 transition-opacity duration-300`;
+            alertDiv.innerHTML = `<strong>${title}:</strong> ${text}`;
+            
+            document.body.appendChild(alertDiv);
+            
+            setTimeout(() => {
+                alertDiv.style.opacity = '0';
+                setTimeout(() => alertDiv.remove(), 300);
+            }, duration);
+        }
+
+        function mostrarSweetAlert(title, text, icon) {
+            Swal.fire({
+                title: title,
+                text: text,
+                icon: icon,
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 3000,
+                timerProgressBar: true
+            });
+        }
+
+    </script>
+</body>
+</html>

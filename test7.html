@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Zonas de Entrega y Ruteo (Dinámico)</title>
+    <!-- Carga de Tailwind CSS para un diseño moderno y responsive -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Carga de Leaflet y Leaflet Routing Machine -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.js"></script>
+
+    <style>
+        /* Estilos personalizados para la aplicación */
+        #mapa-leaflet {
+            height: 60vh;
+            min-height: 400px;
+            z-index: 10;
+        }
+        .leaflet-routing-container {
+            /* Ocultar el panel de instrucciones de ruteo, ahora es un componente interno */
+            display: none; 
+        }
+        .marker-icon {
+            /* Estilo para los iconos de los marcadores (puntos de entrega) */
+            background-color: #ef4444; /* Rojo Tailwind */
+            border: 2px solid #b91c1c;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            text-align: center;
+            line-height: 20px;
+            font-size: 10px;
+            font-weight: bold;
+            color: white;
+            opacity: 0.8;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
+            transition: all 0.2s ease-in-out;
+        }
+        .marker-icon-almacen {
+            background-color: #22c55e; /* Verde Tailwind */
+            border: 2px solid #15803d;
+            border-radius: 8px; /* Cuadrado redondeado */
+            line-height: 22px;
+            font-size: 12px;
+            width: 30px;
+            height: 30px;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+
+    <div class="container mx-auto p-4 md:p-8">
+        <h1 class="text-3xl font-bold mb-6 text-gray-800 border-b pb-2">
+            Simulador: Gestión Logística Dinámica (Zonas, Rutas y Tráfico)
+        </h1>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+
+            <!-- Panel de Gestión (Sidebar) -->
+            <div class="lg:col-span-1 space-y-6">
+                
+                <!-- Gestión de Rutas y Tráfico -->
+                <div class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-blue-600">
+                    <h2 class="text-xl font-semibold mb-4 text-blue-600">1. Definir Ruta Base</h2>
+                    <form id="form-nueva-ruta" class="space-y-4">
+                        <div>
+                            <label for="origen-ruta" class="block text-sm font-medium text-gray-700">Zona Origen</label>
+                            <select id="origen-ruta" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border bg-white"></select>
+                        </div>
+                        <div>
+                            <label for="destino-ruta" class="block text-sm font-medium text-gray-700">Zona Destino</label>
+                            <select id="destino-ruta" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border bg-white"></select>
+                        </div>
+
+                        <button type="submit" class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-150 ease-in-out">
+                            Calcular y Guardar Ruta (Base)
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Actualización de Tráfico (TRAFICO_TIEMPO_REAL) -->
+                <div class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-yellow-500">
+                    <h2 class="text-xl font-semibold mb-4 text-yellow-700">2. Aplicar Tráfico Real</h2>
+                    <form id="form-aplicar-trafico" class="space-y-4">
+                        <div>
+                            <label for="ruta-trafico" class="block text-sm font-medium text-gray-700">Ruta a Actualizar</label>
+                            <select id="ruta-trafico" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-yellow-500 focus:ring-yellow-500 p-2 border bg-white"></select>
+                        </div>
+                        <div>
+                            <label for="estado-trafico" class="block text-sm font-medium text-gray-700">Estado de Tráfico</label>
+                            <select id="estado-trafico" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-yellow-500 focus:ring-yellow-500 p-2 border bg-white">
+                                <!-- Se llenará con ESTADOS_TRAFICO -->
+                            </select>
+                        </div>
+
+                        <button type="submit" class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-yellow-600 hover:bg-yellow-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-500 transition duration-150 ease-in-out">
+                            Guardar Tráfico (Calcula Peso)
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Gestión de Combustible (PRECIO_COMBUSTIBLE) -->
+                <div class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-green-600">
+                    <h2 class="text-xl font-semibold mb-4 text-green-700">3. Precio de Combustible</h2>
+                    <div class="flex items-center justify-between">
+                        <label for="precio-litro" class="block text-sm font-medium text-gray-700">Precio por Litro (Soles)</label>
+                        <span id="precio-actual" class="font-bold text-lg text-green-600">S/ 5.50</span>
+                    </div>
+                    <input type="number" step="0.01" id="precio-litro" value="5.50" 
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500 p-2 border" 
+                        onchange="actualizarPrecioCombustible(this.value)">
+                </div>
+                
+                <!-- Gestión de Zonas -->
+                <div class="bg-white p-6 rounded-xl shadow-lg border-l-4 border-red-500">
+                    <h2 class="text-xl font-semibold mb-4 text-red-500">
+                        Agregar Nueva Zona
+                    </h2>
+                    <form id="form-nueva-zona" class="space-y-4">
+                        <p class="text-sm text-gray-500">ID de zona: Auto-generado</p>
+                        
+                        <div>
+                            <label for="nombre-zona" class="block text-sm font-medium text-gray-700">Nombre de la Zona</label>
+                            <input type="text" id="nombre-zona" required 
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 p-2 border">
+                        </div>
+                        
+                        <div>
+                            <label for="tipo-zona" class="block text-sm font-medium text-gray-700">Tipo</label>
+                            <select id="tipo-zona" required 
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 p-2 border bg-white">
+                                <option value="ENTREGA">Punto de Entrega</option>
+                                <option value="ALMACEN">Almacén (Origen)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="latitud-zona" class="block text-sm font-medium text-gray-700">Latitud</label>
+                            <input type="number" step="any" id="latitud-zona" required 
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 p-2 border" placeholder="-12.05">
+                        </div>
+
+                        <div>
+                            <label for="longitud-zona" class="block text-sm font-medium text-gray-700">Longitud</label>
+                            <input type="number" step="any" id="longitud-zona" required 
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 p-2 border" placeholder="-77.05">
+                        </div>
+                        
+                        <button type="submit" class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition duration-150 ease-in-out">
+                            Guardar Zona
+                        </button>
+                    </form>
+                </div>
+
+            </div>
+            
+            <!-- Panel Central (Mapa y Listas) -->
+            <div class="lg:col-span-3 space-y-6">
+                
+                <!-- Mapa -->
+                <div class="bg-white p-4 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-semibold mb-2 text-gray-800">Mapa de Zonas y Rutas</h2>
+                    <div id="mapa-leaflet" class="rounded-lg shadow-inner"></div>
+                    <p class="text-xs mt-2 text-gray-500">
+                        Haga clic en el mapa para obtener coordenadas.
+                    </p>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Lista de Rutas (RUTAS) -->
+                    <div class="bg-white p-6 rounded-xl shadow-lg">
+                        <h2 class="text-xl font-semibold mb-4 text-gray-800">
+                            Rutas Registradas (RUTAS)
+                        </h2>
+                        <div id="lista-rutas" class="mt-4 space-y-3 max-h-56 overflow-y-auto border-t pt-3">
+                            <p class="text-sm text-gray-500">No hay rutas guardadas.</p>
+                        </div>
+                    </div>
+
+                    <!-- Rutas Calculadas (RUTAS_CALCULADAS) -->
+                    <div class="bg-white p-6 rounded-xl shadow-lg">
+                        <h2 class="text-xl font-semibold mb-4 text-gray-800">
+                            Rutas Optimizadas (RUTAS_CALCULADAS)
+                        </h2>
+                        <div id="rutas-calculadas-list" class="mt-4 space-y-3 max-h-56 overflow-y-auto border-t pt-3">
+                            <p class="text-sm text-gray-500">No hay rutas calculadas.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Lista de Zonas -->
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">
+                        Lista de Zonas (ZONAS)
+                    </h2>
+                    <div id="lista-zonas" class="space-y-3 max-h-56 overflow-y-auto">
+                        <!-- Aquí se inyectarán las zonas -->
+                        <p class="text-sm text-gray-500">Cargando puntos...</p>
+                    </div>
+                </div>
+
+            </div>
+            
+        </div>
+    </div>
+
+    <script>
+        // ----------------------------------------------------
+        // SIMULACIÓN DE LA BASE DE DATOS
+        // ----------------------------------------------------
+        let zonasDB = [
+            { ID: 1, NOMBRE: 'Almacén Central Lima', CODIGO: 'ALM01', TIPO: 'ALMACEN', LATITUD: -12.0833, LONGITUD: -77.0218, ACTIVO: true }, // La Victoria
+            { ID: 2, NOMBRE: 'Punto de Entrega Miraflores', CODIGO: 'ENT01', TIPO: 'ENTREGA', LATITUD: -12.1219, LONGITUD: -77.0298, ACTIVO: true }, // Miraflores
+            { ID: 3, NOMBRE: 'Punto de Entrega Callao', CODIGO: 'ENT02', TIPO: 'ENTREGA', LATITUD: -12.0628, LONGITUD: -77.1000, ACTIVO: true } // Callao
+        ];
+        
+        let rutasDB = []; // RUTAS
+        
+        // ESTADOS_TRAFICO (Constante)
+        const estadosTraficoDB = [
+            { ID: 1, NOMBRE: 'FLUIDO', FACTOR_MULTIPLICADOR: 1.0, ICONO: '🟢' },
+            { ID: 2, NOMBRE: 'MODERADO', FACTOR_MULTIPLICADOR: 1.5, ICONO: '🟡' },
+            { ID: 3, NOMBRE: 'CONGESTIONADO', FACTOR_MULTIPLICADOR: 3.0, ICONO: '🔴' }
+        ];
+
+        let traficoTiempoRealDB = []; // TRAFICO_TIEMPO_REAL
+        let rutasCalculadasDB = []; // RUTAS_CALCULADAS
+        let enviosDB = [{ ID: 1, NOMBRE: 'Envío #1 al Callao', RUTA_CALCULADA_ID: null }]; // ENVIOS (Simplificado)
+        let precioCombustibleDB = [{ ID: 1, PRECIO_POR_LITRO: 5.50, FECHA_VIGENCIA: new Date().toISOString().split('T')[0] }]; // PRECIO_COMBUSTIBLE
+        
+        // IDs para simular el auto-incremento
+        let nextZonaID = 4; 
+        let nextRutaID = 1;
+        let nextTraficoID = 1;
+        let nextRutaCalculadaID = 1;
+
+        // ----------------------------------------------------
+        // CONFIGURACIÓN DEL MAPA
+        // ----------------------------------------------------
+        let map;
+        let marcadores = {}; // Diccionario para rastrear los marcadores por ID
+        let routingControl; // Control para el ruteo (usado para cálculo)
+        const LIMA_CENTRO = [-12.0464, -77.0428]; // Coordenadas por defecto para Lima
+
+        function inicializarMapa() {
+            map = L.map('mapa-leaflet').setView(LIMA_CENTRO, 12);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+
+            // Inicializar el control de ruteo, pero lo mantendremos oculto
+            routingControl = L.Routing.control({
+                waypoints: [],
+                routeWhileDragging: false,
+                show: false, // Ocultar el panel de instrucciones
+                addWaypoints: false,
+                language: 'es',
+                createMarker: function() { return null; } // No queremos que cree marcadores
+            }).addTo(map);
+
+            // Listener para obtener coordenadas al hacer clic
+            map.on('click', function(e) {
+                document.getElementById('latitud-zona').value = e.latlng.lat.toFixed(6);
+                document.getElementById('longitud-zona').value = e.latlng.lng.toFixed(6);
+                mostrarAlerta('Coordenadas capturadas', `Lat: ${e.latlng.lat.toFixed(6)}, Lng: ${e.latlng.lng.toFixed(6)}`, 'success', 1500);
+            });
+
+            // Inicializar la lista y el mapa
+            renderizarListaYMapa();
+            renderizarSelectoresRuta();
+            renderizarSelectoresTrafico();
+            renderizarListaRutas();
+            renderizarRutasCalculadas();
+            actualizarUIPrecioCombustible();
+        }
+        
+        window.onload = inicializarMapa;
+
+        // ----------------------------------------------------
+        // UTILIDADES GENERALES
+        // ----------------------------------------------------
+
+        function obtenerZonaPorId(id) {
+            return zonasDB.find(z => z.ID === id);
+        }
+
+        function obtenerRutaPorId(id) {
+            return rutasDB.find(r => r.ID === id);
+        }
+
+        function obtenerEstadoTraficoPorId(id) {
+            return estadosTraficoDB.find(e => e.ID === id);
+        }
+
+        function obtenerTraficoTiempoRealPorRutaId(rutaId) {
+            return traficoTiempoRealDB.find(t => t.RUTA_ID === rutaId);
+        }
+
+        function actualizarPrecioCombustible(nuevoPrecio) {
+            const precio = parseFloat(nuevoPrecio);
+            if (isNaN(precio) || precio <= 0) {
+                 mostrarAlerta('Error', 'Precio de combustible inválido.', 'error');
+                 document.getElementById('precio-litro').value = precioCombustibleDB[0].PRECIO_POR_LITRO.toFixed(2);
+                 return;
+            }
+            precioCombustibleDB[0].PRECIO_POR_LITRO = precio;
+            precioCombustibleDB[0].FECHA_VIGENCIA = new Date().toISOString().split('T')[0];
+            actualizarUIPrecioCombustible();
+            mostrarAlerta('Éxito', `Precio de combustible actualizado a S/ ${precio.toFixed(2)}.`, 'success', 1500);
+        }
+
+        function actualizarUIPrecioCombustible() {
+            document.getElementById('precio-actual').textContent = `S/ ${precioCombustibleDB[0].PRECIO_POR_LITRO.toFixed(2)}`;
+        }
+
+
+        // ----------------------------------------------------
+        // GESTIÓN DE RUTAS (RUTAS)
+        // ----------------------------------------------------
+        
+        function agregarRuta(ruta) {
+            // Verificar si la ruta ya existe (simulando uk_ruta)
+            const exists = rutasDB.some(r => 
+                (r.ZONA_ORIGEN_ID === ruta.ZONA_ORIGEN_ID && r.ZONA_DESTINO_ID === ruta.ZONA_DESTINO_ID)
+            );
+
+            if (exists) {
+                mostrarAlerta('Advertencia', 'Esta ruta ya existe.', 'warning');
+                return;
+            }
+
+            ruta.ID = nextRutaID++;
+            ruta.ACTIVO = true;
+            ruta.BIDIRECCIONAL = true;
+            
+            rutasDB.push(ruta);
+            
+            mostrarAlerta('Ruta Base Guardada', `Ruta de ${ruta.ORIGEN_NOMBRE} a ${ruta.DESTINO_NOMBRE} guardada.`, 'success');
+            renderizarListaRutas();
+            renderizarSelectoresTrafico(); // Actualizar selectores de tráfico
+        }
+
+        function eliminarRuta(id) {
+            const index = rutasDB.findIndex(r => r.ID === id);
+            if (index !== -1) {
+                rutasDB.splice(index, 1);
+                // Eliminar tráfico asociado
+                traficoTiempoRealDB = traficoTiempoRealDB.filter(t => t.RUTA_ID !== id);
+
+                mostrarAlerta('Ruta Eliminada', `Ruta ID ${id} eliminada.`, 'warning');
+                renderizarListaRutas();
+                renderizarListaYMapa();
+                renderizarSelectoresTrafico();
+                renderizarRutasCalculadas();
+            }
+        }
+        
+        // ----------------------------------------------------
+        // CÁLCULO DE TRÁFICO (TRAFICO_TIEMPO_REAL)
+        // ----------------------------------------------------
+        
+        function calcularPesoCalculado(rutaId, estadoTraficoId) {
+            const ruta = obtenerRutaPorId(rutaId);
+            const estado = obtenerEstadoTraficoPorId(estadoTraficoId);
+
+            if (!ruta || !estado) return null;
+
+            const tiempoBase = ruta.TIEMPO_BASE_MIN;
+            // PESO_CALCULADO = TIEMPO_BASE_MIN * FACTOR_MULTIPLICADOR
+            const pesoCalculado = tiempoBase * estado.FACTOR_MULTIPLICADOR;
+            return Math.ceil(pesoCalculado); // Redondear hacia arriba para el tiempo estimado
+        }
+
+        function actualizarTraficoRuta(rutaId, estadoTraficoId) {
+            const pesoCalculado = calcularPesoCalculado(rutaId, estadoTraficoId);
+            const estado = obtenerEstadoTraficoPorId(estadoTraficoId);
+            
+            let traficoEntry = obtenerTraficoTiempoRealPorRutaId(rutaId);
+
+            if (traficoEntry) {
+                // Actualizar
+                traficoEntry.ESTADO_TRAFICO_ID = estadoTraficoId;
+                traficoEntry.PESO_CALCULADO = pesoCalculado.toFixed(2);
+                traficoEntry.FECHA_ACTUALIZACION = new Date().toISOString();
+                mostrarAlerta('Tráfico Actualizado', `Ruta ID ${rutaId} ahora es ${estado.NOMBRE} (${pesoCalculado} min).`, 'success');
+            } else {
+                // Crear nuevo
+                const nuevoTrafico = {
+                    ID: nextTraficoID++,
+                    RUTA_ID: rutaId,
+                    ESTADO_TRAFICO_ID: estadoTraficoId,
+                    PESO_CALCULADO: pesoCalculado.toFixed(2),
+                    FECHA_ACTUALIZACION: new Date().toISOString()
+                };
+                traficoTiempoRealDB.push(nuevoTrafico);
+                mostrarAlerta('Tráfico Registrado', `Ruta ID ${rutaId} registrada como ${estado.NOMBRE} (${pesoCalculado} min).`, 'success');
+            }
+            renderizarListaRutas();
+        }
+
+        // ----------------------------------------------------
+        // SIMULACIÓN DE RUTA CALCULADA (RUTAS_CALCULADAS)
+        // ----------------------------------------------------
+
+        function simularRutaCalculada(rutaId, envioId = 1) {
+            const ruta = obtenerRutaPorId(rutaId);
+            const trafico = obtenerTraficoTiempoRealPorRutaId(rutaId);
+            const precioLitro = precioCombustibleDB[0].PRECIO_POR_LITRO;
+
+            if (!ruta) {
+                mostrarAlerta('Error', 'Ruta base no encontrada.', 'error');
+                return;
+            }
+            
+            // Usar tiempo dinámico (con tráfico) si existe, sino usar tiempo base
+            const tiempoMinutos = trafico ? parseFloat(trafico.PESO_CALCULADO) : ruta.TIEMPO_BASE_MIN;
+            const tiempoHoras = (tiempoMinutos / 60); // Tiempo estimado en horas
+            
+            // Simulación de consumo: 1 litro de combustible por cada 10 km
+            const consumoLitros = (ruta.DISTANCIA_KM / 10); 
+            const costoCombustible = consumoLitros * precioLitro;
+
+            const nuevaRutaCalculada = {
+                ID: nextRutaCalculadaID++,
+                ENVIO_ID: envioId,
+                SECUENCIA_ZONAS: JSON.stringify([ruta.ORIGEN_NOMBRE, ruta.DESTINO_NOMBRE]), // Simplificado
+                DISTANCIA_TOTAL_KM: ruta.DISTANCIA_KM.toFixed(2),
+                TIEMPO_ESTIMADO_HORAS: tiempoHoras.toFixed(2),
+                COSTO_COMBUSTIBLE: costoCombustible.toFixed(2),
+                FECHA_CALCULO: new Date().toISOString().split('.')[0].replace('T', ' '),
+                RUTA_ORIGEN: `${ruta.ORIGEN_NOMBRE} -> ${ruta.DESTINO_NOMBRE}`
+            };
+
+            // Reemplazar la ruta calculada anterior para este Envío
+            rutasCalculadasDB = rutasCalculadasDB.filter(rc => rc.ENVIO_ID !== envioId);
+            rutasCalculadasDB.push(nuevaRutaCalculada);
+            
+            const estadoTraficoNombre = trafico ? obtenerEstadoTraficoPorId(trafico.ESTADO_TRAFICO_ID).NOMBRE : 'N/A';
+
+            mostrarAlerta('Ruta Calculada', `Ruta ID ${nuevaRutaCalculada.ID} generada. Tiempo: ${tiempoHoras.toFixed(2)}h (${estadoTraficoNombre}).`, 'success');
+            renderizarRutasCalculadas();
+        }
+
+        // ----------------------------------------------------
+        // RENDERIZADO (UI)
+        // ----------------------------------------------------
+
+        function renderizarSelectoresRuta() {
+            const origenSelect = document.getElementById('origen-ruta');
+            const destinoSelect = document.getElementById('destino-ruta');
+            
+            // Limpiar y rellenar selectores de Origen/Destino
+            origenSelect.innerHTML = '<option value="">Seleccione Origen</option>';
+            destinoSelect.innerHTML = '<option value="">Seleccione Destino</option>';
+            
+            zonasDB.forEach(zona => {
+                const optionOrigen = document.createElement('option');
+                optionOrigen.value = zona.ID;
+                optionOrigen.textContent = `${zona.NOMBRE} (${zona.TIPO === 'ALMACEN' ? 'ALM' : 'ENT'})`;
+                
+                const optionDestino = optionOrigen.cloneNode(true);
+                
+                origenSelect.appendChild(optionOrigen);
+                destinoSelect.appendChild(optionDestino);
+            });
+        }
+        
+        function renderizarSelectoresTrafico() {
+            const rutaSelect = document.getElementById('ruta-trafico');
+            const estadoSelect = document.getElementById('estado-trafico');
+            
+            // 1. Llenar selector de Rutas
+            rutaSelect.innerHTML = '<option value="">Seleccione Ruta Base</option>';
+            rutasDB.forEach(ruta => {
+                const option = document.createElement('option');
+                option.value = ruta.ID;
+                option.textContent = `[ID:${ruta.ID}] ${ruta.ORIGEN_NOMBRE} -> ${ruta.DESTINO_NOMBRE}`;
+                rutaSelect.appendChild(option);
+            });
+
+            // 2. Llenar selector de Estados de Tráfico
+            estadoSelect.innerHTML = '<option value="">Seleccione Estado</option>';
+            estadosTraficoDB.forEach(estado => {
+                const option = document.createElement('option');
+                option.value = estado.ID;
+                option.textContent = `${estado.ICONO} ${estado.NOMBRE} (x${estado.FACTOR_MULTIPLICADOR.toFixed(1)})`;
+                estadoSelect.appendChild(option);
+            });
+        }
+
+        function renderizarRutasCalculadas() {
+            const listaDiv = document.getElementById('rutas-calculadas-list');
+            listaDiv.innerHTML = '';
+
+            if (rutasCalculadasDB.length === 0) {
+                 listaDiv.innerHTML = '<p class="text-sm text-gray-500">No hay rutas calculadas.</p>';
+                 return;
+            }
+
+            rutasCalculadasDB.forEach(rc => {
+                const div = document.createElement('div');
+                div.className = 'p-3 border rounded-lg bg-green-50 text-xs shadow-sm';
+                
+                div.innerHTML = `
+                    <p class="font-bold text-green-800">Ruta Calculada ID ${rc.ID}</p>
+                    <p class="text-gray-700">Origen/Destino: ${rc.RUTA_ORIGEN}</p>
+                    <p>Distancia: ${rc.DISTANCIA_TOTAL_KM} km</p>
+                    <p class="font-semibold">Tiempo Est.: ${rc.TIEMPO_ESTIMADO_HORAS} h</p>
+                    <p class="font-semibold text-red-600">Costo Combustible: S/ ${rc.COSTO_COMBUSTIBLE}</p>
+                    <p class="text-gray-500 text-xs mt-1">Calculado: ${rc.FECHA_CALCULO}</p>
+                `;
+                listaDiv.appendChild(div);
+            });
+        }
+        
+        function renderizarListaRutas() {
+            const listaDiv = document.getElementById('lista-rutas');
+            listaDiv.innerHTML = '';
+
+            if (rutasDB.length === 0) {
+                 listaDiv.innerHTML = '<p class="text-sm text-gray-500">No hay rutas guardadas.</p>';
+                 return;
+            }
+
+            rutasDB.forEach(ruta => {
+                const trafico = obtenerTraficoTiempoRealPorRutaId(ruta.ID);
+                let traficoInfo = '';
+                
+                if (trafico) {
+                    const estado = obtenerEstadoTraficoPorId(trafico.ESTADO_TRAFICO_ID);
+                    const color = estado.FACTOR_MULTIPLICADOR > 2.0 ? 'text-red-600' : 
+                                  estado.FACTOR_MULTIPLICADOR > 1.0 ? 'text-yellow-600' : 'text-green-600';
+
+                    traficoInfo = `
+                        <p class="text-xs ${color} mt-1 font-bold">
+                            ${estado.ICONO} TRÁFICO: ${estado.NOMBRE} (${trafico.PESO_CALCULADO} min)
+                        </p>
+                    `;
+                }
+                
+                const div = document.createElement('div');
+                div.className = 'flex justify-between items-start p-2 border rounded-lg bg-blue-50';
+                
+                div.innerHTML = `
+                    <div class="flex-grow text-xs pr-2">
+                        <p class="font-semibold text-blue-800">Ruta ID ${ruta.ID}: ${ruta.ORIGEN_NOMBRE} &rarr; ${ruta.DESTINO_NOMBRE}</p>
+                        <p class="text-gray-600">Distancia Base: ${ruta.DISTANCIA_KM} km | Tiempo Base: ${ruta.TIEMPO_BASE_MIN} min</p>
+                        ${traficoInfo}
+                    </div>
+                    <div class="flex flex-col space-y-1 ml-2 flex-shrink-0">
+                        <button onclick="simularRutaCalculada(${ruta.ID})" class="text-green-600 hover:text-green-800 text-xs font-semibold px-2 py-1 rounded-md border border-green-300 bg-white shadow-sm transition">
+                            Simular Cálculo
+                        </button>
+                        <button onclick="eliminarRuta(${ruta.ID})" class="p-1 rounded-full text-red-600 hover:bg-red-200 transition">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                              <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm4 0a1 1 0 10-2 0v6a1 1 0 102 0V8z" clip-rule="evenodd" />
+                            </svg>
+                        </button>
+                    </div>
+                `;
+                listaDiv.appendChild(div);
+            });
+        }
+
+
+        function renderizarListaYMapa() {
+            const listaDiv = document.getElementById('lista-zonas');
+            listaDiv.innerHTML = '';
+            
+            // 1. Limpiar marcadores existentes del mapa
+            Object.values(marcadores).forEach(marker => {
+                map.removeLayer(marker);
+            });
+            marcadores = {}; 
+            
+            // 2. Limpiar rutas existentes del mapa (usando routingControl para trazo de mapa)
+            if (routingControl.getPlan().getWaypoints().length > 0) {
+                routingControl.setWaypoints([]);
+            }
+
+            // 3. Recorrer la "base de datos" de Zonas
+            if (zonasDB.length === 0) {
+                 listaDiv.innerHTML = '<p class="text-center text-gray-400 p-4">No hay zonas definidas. Agrega una nueva.</p>';
+                 return;
+            }
+
+            zonasDB.forEach(zona => {
+                const listItem = crearElementoLista(zona);
+                listaDiv.appendChild(listItem);
+                añadirMarcador(zona);
+            });
+        }
+        
+        function crearElementoLista(zona) {
+            const div = document.createElement('div');
+            div.className = 'flex justify-between items-center p-3 border rounded-lg bg-gray-50 hover:bg-red-50 transition duration-150';
+            
+            const icono = zona.TIPO === 'ALMACEN' ? '🏭' : '📦';
+
+            div.innerHTML = `
+                <div class="flex-grow">
+                    <p class="font-medium text-gray-800">${icono} ${zona.NOMBRE} (${zona.CODIGO})</p>
+                    <p class="text-xs text-gray-500">Lat: ${zona.LATITUD.toFixed(4)}, Lng: ${zona.LONGITUD.toFixed(4)}</p>
+                </div>
+                <button onclick="eliminarZona(${zona.ID})" class="ml-4 p-1 rounded-full text-red-600 hover:bg-red-200 transition">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                      <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm4 0a1 1 0 10-2 0v6a1 1 0 102 0V8z" clip-rule="evenodd" />
+                    </svg>
+                </button>
+            `;
+            return div;
+        }
+
+        function añadirMarcador(zona) {
+            const isAlmacen = zona.TIPO === 'ALMACEN';
+            
+            const customIcon = L.divIcon({
+                className: `marker-icon ${isAlmacen ? 'marker-icon-almacen' : ''}`,
+                html: isAlmacen ? 'ALM' : 'ENT',
+                iconSize: isAlmacen ? [30, 30] : [24, 24],
+                iconAnchor: isAlmacen ? [15, 30] : [12, 24] 
+            });
+
+            const marker = L.marker([zona.LATITUD, zona.LONGITUD], { icon: customIcon }).addTo(map);
+
+            marker.bindPopup(`
+                <p class="font-bold">${zona.NOMBRE}</p>
+                <p class="text-sm">Código: ${zona.CODIGO}</p>
+                <p class="text-xs text-gray-500">Tipo: ${isAlmacen ? 'Almacén' : 'Entrega'}</p>
+                <button onclick="mostrarRutaEnMapa(${zona.ID})" class="mt-2 text-blue-500 hover:text-blue-700 text-xs">Ver Rutas Desde Aquí</button>
+            `);
+
+            marcadores[zona.ID] = marker;
+        }
+        
+        // Muestra todas las rutas que parten de un punto dado
+        function mostrarRutaEnMapa(origenId) {
+            // Limpiar trazos previos
+            routingControl.setWaypoints([]); 
+
+            const rutasFiltradas = rutasDB.filter(r => r.ZONA_ORIGEN_ID === origenId);
+            
+            if (rutasFiltradas.length === 0) {
+                mostrarAlerta('Rutas', 'No hay rutas guardadas saliendo de esta zona.', 'info');
+                return;
+            }
+            
+            // Limpia controles de ruteo previos para evitar superposiciones de líneas
+            map.eachLayer(function (layer) {
+                if (layer instanceof L.Routing.Control) {
+                    map.removeLayer(layer);
+                }
+            });
+
+            mostrarAlerta('Visualizando', `Mostrando ${rutasFiltradas.length} ruta(s) en el mapa.`, 'info');
+
+            rutasFiltradas.forEach(ruta => {
+                const origen = obtenerZonaPorId(ruta.ZONA_ORIGEN_ID);
+                const destino = obtenerZonaPorId(ruta.ZONA_DESTINO_ID);
+                const trafico = obtenerTraficoTiempoRealPorRutaId(ruta.ID);
+
+                let colorRuta = '#1d4ed8'; // Azul por defecto
+                if (trafico) {
+                    const factor = obtenerEstadoTraficoPorId(trafico.ESTADO_TRAFICO_ID).FACTOR_MULTIPLICADOR;
+                    if (factor > 2.0) colorRuta = '#dc2626'; // Rojo
+                    else if (factor > 1.0) colorRuta = '#fbbf24'; // Amarillo
+                    else colorRuta = '#16a34a'; // Verde
+                }
+
+
+                if (origen && destino) {
+                    // Crea un nuevo control de ruteo temporal para cada ruta que queremos visualizar
+                    L.Routing.control({
+                        waypoints: [
+                            L.latLng(origen.LATITUD, origen.LONGITUD),
+                            L.latLng(destino.LATITUD, destino.LONGITUD)
+                        ],
+                        routeWhileDragging: false,
+                        show: false,
+                        addWaypoints: false,
+                        fitSelectedRoutes: false, 
+                        lineOptions: {
+                            styles: [{color: colorRuta, weight: 6, opacity: 0.6}] // Color dinámico
+                        },
+                        altLineOptions: {
+                             styles: [{color: colorRuta, weight: 6, opacity: 0.6}]
+                        },
+                        createMarker: function() { return null; }
+                    }).addTo(map);
+                }
+            });
+
+            // Vuelve a añadir los marcadores de zona base
+            zonasDB.forEach(zona => añadirMarcador(zona));
+        }
+
+        // ----------------------------------------------------
+        // MANEJO DE FORMULARIOS
+        // ----------------------------------------------------
+
+        // Formulario de Zonas
+        document.getElementById('form-nueva-zona').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const nombre = document.getElementById('nombre-zona').value.trim();
+            const tipo = document.getElementById('tipo-zona').value;
+            const lat = parseFloat(document.getElementById('latitud-zona').value);
+            const lng = parseFloat(document.getElementById('longitud-zona').value);
+
+            if (!nombre || isNaN(lat) || isNaN(lng)) {
+                mostrarAlerta('Advertencia', 'Por favor, complete todos los campos.', 'warning');
+                return;
+            }
+
+            const nuevaZona = {
+                NOMBRE: nombre,
+                TIPO: tipo,
+                LATITUD: lat,
+                LONGITUD: lng
+            };
+            
+            agregarZona(nuevaZona);
+            
+            document.getElementById('nombre-zona').value = '';
+            document.getElementById('tipo-zona').value = 'ENTREGA';
+        });
+
+        // Formulario de Rutas (Cálculo Base)
+        document.getElementById('form-nueva-ruta').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const origenId = parseInt(document.getElementById('origen-ruta').value);
+            const destinoId = parseInt(document.getElementById('destino-ruta').value);
+
+            if (!origenId || !destinoId) {
+                mostrarAlerta('Advertencia', 'Debe seleccionar un origen y un destino.', 'warning');
+                return;
+            }
+
+            if (origenId === destinoId) {
+                mostrarAlerta('Advertencia', 'Origen y Destino no pueden ser la misma zona.', 'warning');
+                return;
+            }
+
+            const origen = obtenerZonaPorId(origenId);
+            const destino = obtenerZonaPorId(destinoId);
+
+            if (!origen || !destino) {
+                mostrarAlerta('Error', 'Error al obtener datos de las zonas.', 'error');
+                return;
+            }
+            
+            // 1. Configurar el control de ruteo para el cálculo
+            // Limpiamos trazos previos para asegurar que solo se calcule esta ruta
+            map.eachLayer(function (layer) {
+                if (layer instanceof L.Routing.Control) {
+                    map.removeLayer(layer);
+                }
+            });
+            routingControl.setWaypoints([
+                L.latLng(origen.LATITUD, origen.LONGITUD),
+                L.latLng(destino.LATITUD, destino.LONGITUD)
+            ]);
+
+            // 2. Escuchar el evento 'routesfound' para obtener los datos
+            routingControl.on('routesfound', function onRouteFound(e) {
+                const route = e.routes[0];
+                const distanciaKm = (route.summary.totalDistance / 1000);
+                const tiempoMin = Math.ceil(route.summary.totalTime / 60);
+
+                const nuevaRuta = {
+                    ZONA_ORIGEN_ID: origenId,
+                    ZONA_DESTINO_ID: destinoId,
+                    DISTANCIA_KM: distanciaKm,
+                    TIEMPO_BASE_MIN: tiempoMin,
+                    ORIGEN_NOMBRE: origen.NOMBRE,
+                    DESTINO_NOMBRE: destino.NOMBRE
+                };
+                
+                agregarRuta(nuevaRuta);
+                
+                // Desactivar el listener
+                routingControl.off('routesfound', onRouteFound);
+                
+                // Limpiar los waypoints y trazos
+                routingControl.setWaypoints([]);
+            });
+            
+            // Forzar el cálculo de la ruta
+            routingControl.route(); 
+        });
+        
+        // Formulario de Aplicar Tráfico
+        document.getElementById('form-aplicar-trafico').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const rutaId = parseInt(document.getElementById('ruta-trafico').value);
+            const estadoTraficoId = parseInt(document.getElementById('estado-trafico').value);
+
+            if (!rutaId || !estadoTraficoId) {
+                mostrarAlerta('Advertencia', 'Debe seleccionar una Ruta y un Estado de Tráfico.', 'warning');
+                return;
+            }
+            
+            actualizarTraficoRuta(rutaId, estadoTraficoId);
+        });
+
+
+        // ----------------------------------------------------
+        // UTILIDAD: Alerta simple
+        // ----------------------------------------------------
+        
+        function mostrarAlerta(title, text, type, duration = 2500) {
+            const colors = {
+                'success': 'bg-green-500', 
+                'error': 'bg-red-600', 
+                'warning': 'bg-yellow-500', 
+                'info': 'bg-blue-500'
+            };
+            
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `${colors[type]} text-white p-3 rounded-lg shadow-xl fixed bottom-4 right-4 z-50 transition-opacity duration-300 transform translate-x-0`;
+            alertDiv.style.minWidth = '250px';
+            alertDiv.innerHTML = `<strong class="block">${title}</strong> <span class="text-sm">${text}</span>`;
+            
+            document.body.appendChild(alertDiv);
+            
+            setTimeout(() => {
+                alertDiv.style.opacity = '0';
+                setTimeout(() => alertDiv.remove(), 300);
+            }, duration);
+        }
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,199 @@
+🟥 1. TABLA PEDIDOS
+
+(Punto de inicio del flujo)
+
+CREATE TABLE pedidos (
+    id SERIAL PRIMARY KEY,
+    cliente_id INTEGER NOT NULL REFERENCES usuarios(id),
+    zona_entrega_id INTEGER REFERENCES zonas(id),
+    descripcion TEXT,
+    peso NUMERIC(10,2),
+    estado VARCHAR(20) DEFAULT 'PENDIENTE'
+        CHECK (estado IN ('PENDIENTE','ASIGNADO','EN_RUTA','ENTREGADO','CANCELADO')),
+    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    fecha_entrega TIMESTAMP
+);
+
+✔ ¿Para qué sirve?
+
+Un pedido es la solicitud del cliente.
+Todo el flujo empieza aquí.
+
+🟧 2. TABLA ASIGNACIONES
+
+(Relaciona pedido → conductor → vehículo → ruta)
+
+CREATE TABLE asignaciones (
+    id SERIAL PRIMARY KEY,
+    pedido_id INTEGER NOT NULL REFERENCES pedidos(id),
+    conductor_id INTEGER NOT NULL REFERENCES conductores(id),
+    vehiculo_id INTEGER NOT NULL REFERENCES vehiculos(id),
+    ruta_id INTEGER REFERENCES rutas(id),
+    estado VARCHAR(20) DEFAULT 'PENDIENTE'
+        CHECK (estado IN ('PENDIENTE','EN_RUTA','COMPLETADO','CANCELADO')),
+    fecha_asignacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    fecha_inicio TIMESTAMP,
+    fecha_fin TIMESTAMP
+);
+
+✔ ¿Para qué sirve?
+
+Define quién lleva el pedido, con qué vehículo y qué ruta se usa.
+
+🟩 3. TABLA TRACKING (monitoreo GPS)
+CREATE TABLE tracking (
+    id SERIAL PRIMARY KEY,
+    asignacion_id INTEGER NOT NULL REFERENCES asignaciones(id),
+    latitud DECIMAL(10,8) NOT NULL,
+    longitud DECIMAL(11,8) NOT NULL,
+    velocidad NUMERIC(6,2),
+    fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+✔ ¿Para qué sirve?
+
+Guarda las posiciones GPS del conductor en tiempo real.
+
+🟦 4. TABLA EVENTOS_ENTREGA
+CREATE TABLE eventos_entrega (
+    id SERIAL PRIMARY KEY,
+    asignacion_id INTEGER NOT NULL REFERENCES asignaciones(id),
+    tipo VARCHAR(50) NOT NULL,
+    descripcion TEXT,
+    fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+✔ ¿Para qué sirve?
+
+Registra eventos como:
+
+“Ruta iniciada”
+
+“Retraso por tráfico”
+
+“Problema mecánico”
+
+“Entrega exitosa”
+
+🟫 5. TABLA TIEMPOS_LOGISTICA
+
+(Para reportes de rendimiento)
+
+CREATE TABLE tiempos_logistica (
+    id SERIAL PRIMARY KEY,
+    asignacion_id INTEGER NOT NULL REFERENCES asignaciones(id),
+    tiempo_gestion INTEGER,
+    tiempo_planificacion INTEGER,
+    tiempo_en_ruta INTEGER,
+    tiempo_entrega INTEGER,
+    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+✔ ¿Para qué sirve?
+
+Te permite generar KPIs logísticos del sistema:
+
+Tiempo promedio de entrega
+
+Tiempo de gestión de flota
+
+Tiempo de planificación de rutas
+
+🟪 6. TABLA PROVEEDORES
+CREATE TABLE proveedores (
+    id SERIAL PRIMARY KEY,
+    nombre VARCHAR(150) NOT NULL,
+    telefono VARCHAR(20),
+    email VARCHAR(100),
+    direccion TEXT,
+    activo BOOLEAN DEFAULT TRUE,
+    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+✔ ¿Para qué sirve?
+
+Registra empresas externas que entregan mercadería o insumos.
+
+🟫 7. TABLA ÓRDENES A PROVEEDORES
+CREATE TABLE ordenes_proveedor (
+    id SERIAL PRIMARY KEY,
+    proveedor_id INTEGER NOT NULL REFERENCES proveedores(id),
+    zona_destino_id INTEGER REFERENCES zonas(id),
+    descripcion TEXT,
+    estado VARCHAR(20) DEFAULT 'PENDIENTE'
+        CHECK (estado IN ('PENDIENTE','EN_PROCESO','RECIBIDO','CANCELADO')),
+    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    fecha_recepcion TIMESTAMP
+);
+
+✔ ¿Para qué sirve?
+
+Representa compras, reposiciones, insumos o productos que la empresa recibe.
+
+🟧 8. TABLA EVENTOS_PROVEEDOR
+CREATE TABLE eventos_proveedor (
+    id SERIAL PRIMARY KEY,
+    orden_id INTEGER NOT NULL REFERENCES ordenes_proveedor(id),
+    mensaje TEXT NOT NULL,
+    fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+✔ ¿Para qué sirve?
+
+Registra el seguimiento de una orden de proveedor:
+
+“Orden enviada”
+
+“En transporte”
+
+“Retraso por proveedor”
+
+“Mercadería recibida”
+
+🟩 FLUJO SIMPLE DE TODO EL SISTEMA
+
+Aquí el flujo más limpio posible:
+
+🟦 1. Cliente crea un pedido
+
+→ tabla: PEDIDOS
+
+🟦 2. Admin asigna conductor + vehículo + ruta
+
+→ tabla: ASIGNACIONES
+
+🟦 3. Conductor inicia ruta
+
+→ tabla: EVENTOS_ENTREGA
+
+🟦 4. Sistema guarda el tracking GPS
+
+→ tabla: TRACKING
+
+🟦 5. Conductor completa la entrega
+
+→ tablas:
+
+PEDIDOS (estado = ENTREGADO)
+
+ASIGNACIONES (COMPLETADO)
+
+🟦 6. Sistema calcula tiempos logísticos
+
+→ tabla: TIEMPOS_LOGISTICA
+
+🟦 7. Admin gestiona proveedores
+
+→ tabla: PROVEEDORES
+
+🟦 8. Admin crea órdenes a proveedores
+
+→ tabla: ORDENES_PROVEEDOR
+
+🟦 9. Eventos del proveedor
+
+→ tabla: EVENTOS_PROVEEDOR
+
+🟦 ¿Quieres que ahora te arme el DIAGRAMA ER COMPLETO de tu sistema?
+
+Puedo generarlo en texto, SQL o imagen.

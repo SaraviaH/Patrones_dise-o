@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Proveedores</title>
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+
+    <style>
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            padding-top: 20px;
+        }
+
+        .container-main {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .card {
+            border-radius: 16px;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            background: white;
+            transition: transform 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.12);
+        }
+
+        .card-stat {
+            border-top: 4px solid;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .stat-1 { border-top-color: #007bff; }
+        .stat-2 { border-top-color: #28a745; }
+        .stat-3 { border-top-color: #ffc107; }
+        .stat-4 { border-top-color: #dc3545; }
+
+        .marca-tag {
+            background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+            padding: 4px 12px;
+            border-radius: 20px;
+            margin: 2px;
+            display: inline-block;
+            font-size: 0.85em;
+            border: 1px solid #90caf9;
+        }
+
+        .time-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+
+        .time-fast { background-color: #28a745; box-shadow: 0 0 8px rgba(40, 167, 69, 0.4); }
+        .time-medium { background-color: #ffc107; box-shadow: 0 0 8px rgba(255, 193, 7, 0.4); }
+        .time-slow { background-color: #dc3545; box-shadow: 0 0 8px rgba(220, 53, 69, 0.4); }
+
+        .table-hover tbody tr:hover {
+            background-color: rgba(0, 123, 255, 0.05);
+            cursor: pointer;
+        }
+
+        .btn-group-sm .btn {
+            border-radius: 8px !important;
+            margin: 1px;
+        }
+
+        .header-gradient {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 15px 25px;
+            border-radius: 16px;
+            color: white;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .search-box {
+            max-width: 350px;
+        }
+
+        .badge-counter {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+        }
+
+        .modal-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 16px 16px 0 0;
+        }
+
+        .modal-content {
+            border-radius: 16px;
+            overflow: hidden;
+            border: none;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .form-control:focus, .form-select:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+        }
+
+        .stats-number {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        .stats-label {
+            font-size: 0.9em;
+            color: #6c757d;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container container-main">
+        <!-- Botón Volver -->
+        <div class="mb-4">
+            <button onclick="window.location.href='panel_ADMINISTRADOR.html'" class="btn btn-dark btn-lg shadow-sm">
+                <i class="bi bi-arrow-left me-2"></i> Volver al Panel
+            </button>
+        </div>
+
+        <!-- Header -->
+        <div class="header-gradient">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="mb-1">
+                        <i class="bi bi-truck me-3"></i>Gestión de Proveedores
+                    </h1>
+                    <p class="mb-0 opacity-75">Administra los proveedores y marcas del sistema</p>
+                </div>
+                <div class="d-flex gap-3">
+                    <div class="input-group search-box shadow-sm">
+                        <span class="input-group-text bg-white border-end-0">
+                            <i class="bi bi-search text-muted"></i>
+                        </span>
+                        <input type="text" id="searchInput" class="form-control border-start-0" 
+                               placeholder="Buscar proveedor, contacto, email...">
+                    </div>
+                    <button class="btn btn-light shadow-sm" data-bs-toggle="modal" data-bs-target="#modalMarca">
+                        <i class="bi bi-tag me-2"></i>Marcas
+                    </button>
+                    <button class="btn btn-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#modalProveedor">
+                        <i class="bi bi-plus-circle me-2"></i>Nuevo Proveedor
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cards Stats -->
+        <div class="row g-4 mb-4">
+            <div class="col-md-3">
+                <div class="card card-stat stat-1">
+                    <div class="card-body">
+                        <div class="stats-label">PROVEEDORES ACTIVOS</div>
+                        <div class="stats-number text-primary" id="totalProveedores">0</div>
+                        <small class="text-muted">Total registrados</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card card-stat stat-2">
+                    <div class="card-body">
+                        <div class="stats-label">TIEMPO PROMEDIO</div>
+                        <div class="stats-number text-success" id="tiempoPromedio">0h</div>
+                        <small class="text-muted">Horas de coordinación</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card card-stat stat-3">
+                    <div class="card-body">
+                        <div class="stats-label">RÁPIDOS (&lt;24h)</div>
+                        <div class="stats-number text-warning" id="proveedoresRapidos">0</div>
+                        <small class="text-muted">Menos de 24 horas</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card card-stat stat-4">
+                    <div class="card-body">
+                        <div class="stats-label">MARCAS REGISTRADAS</div>
+                        <div class="stats-number text-danger" id="totalMarcas">0</div>
+                        <small class="text-muted">Total de marcas</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabla -->
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h5 class="mb-0">
+                        <i class="bi bi-list-ul text-primary me-2"></i> Lista de Proveedores
+                        <span class="badge-counter ms-2" id="contadorProveedores">0</span>
+                    </h5>
+                    <div class="text-muted">
+                        <i class="bi bi-info-circle me-1"></i>
+                        <small>Haz clic en una fila para más opciones</small>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle" id="tablaProveedores">
+                        <thead class="table-light">
+                            <tr>
+                                <th width="60">ID</th>
+                                <th>Proveedor</th>
+                                <th>Contacto</th>
+                                <th>Marcas</th>
+                                <th>Tiempo</th>
+                                <th width="100">Estado</th>
+                                <th width="180" class="text-center">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Los datos se llenarán con JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para agregar/editar proveedor -->
+    <div class="modal fade" id="modalProveedor" tabindex="-1" aria-labelledby="modalProveedorLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalProveedorLabel">
+                        <i class="bi bi-truck me-2"></i>Nuevo Proveedor
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="formProveedor">
+                        <input type="hidden" id="proveedorId">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="nombre" class="form-label fw-bold">Nombre del Proveedor *</label>
+                                <input type="text" class="form-control form-control-lg" id="nombre" required
+                                       placeholder="Ej: Distribuidora XYZ">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="tiempoCoordinacion" class="form-label fw-bold">
+                                    <i class="bi bi-clock me-1"></i>Tiempo de Coordinación (horas) *
+                                </label>
+                                <input type="number" class="form-control form-control-lg" id="tiempoCoordinacion" 
+                                       min="1" max="720" value="24" required>
+                                <div class="form-text">Tiempo estimado para coordinar pedidos con este proveedor</div>
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-4">
+                            <div class="col-md-4 mb-3">
+                                <label for="contactoNombre" class="form-label">
+                                    <i class="bi bi-person me-1"></i>Nombre de Contacto
+                                </label>
+                                <input type="text" class="form-control" id="contactoNombre" placeholder="Ej: Juan Pérez">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="contactoEmail" class="form-label">
+                                    <i class="bi bi-envelope me-1"></i>Email
+                                </label>
+                                <input type="email" class="form-control" id="contactoEmail" placeholder="contacto@empresa.com">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="contactoTelefono" class="form-label">
+                                    <i class="bi bi-telephone me-1"></i>Teléfono
+                                </label>
+                                <input type="text" class="form-control" id="contactoTelefono" placeholder="+52 123 456 7890">
+                            </div>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label for="direccion" class="form-label">
+                                <i class="bi bi-geo-alt me-1"></i>Dirección
+                            </label>
+                            <textarea class="form-control" id="direccion" rows="2" 
+                                      placeholder="Dirección completa del proveedor"></textarea>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">
+                                <i class="bi bi-tags me-1"></i>Marcas que suministra
+                            </label>
+                            <div id="marcasContainer" class="border rounded p-3" 
+                                 style="max-height: 200px; overflow-y: auto; background: #f8f9fa;">
+                                <!-- Las marcas se cargarán dinámicamente -->
+                                <div class="text-center py-3">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">Cargando marcas...</span>
+                                    </div>
+                                    <p class="mt-2 text-muted">Cargando marcas disponibles...</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" id="activo" checked style="height: 20px; width: 40px;">
+                            <label class="form-check-label fw-bold" for="activo">
+                                Proveedor activo
+                            </label>
+                            <div class="form-text">Los proveedores inactivos no estarán disponibles para nuevos pedidos</div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        <i class="bi bi-x-lg me-2"></i>Cancelar
+                    </button>
+                    <button type="button" class="btn btn-primary px-4" onclick="guardarProveedor()">
+                        <i class="bi bi-save me-2"></i>Guardar Proveedor
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para gestión de marcas -->
+    <div class="modal fade" id="modalMarca" tabindex="-1" aria-labelledby="modalMarcaLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalMarcaLabel">
+                        <i class="bi bi-tag me-2"></i>Gestión de Marcas
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-body">
+                                    <h6 class="card-title fw-bold mb-3">
+                                        <i class="bi bi-plus-circle me-2"></i>Agregar/Editar Marca
+                                    </h6>
+                                    <form id="formMarca">
+                                        <input type="hidden" id="marcaId">
+                                        <div class="mb-3">
+                                            <label for="marcaNombre" class="form-label">Nombre de la Marca *</label>
+                                            <input type="text" class="form-control" id="marcaNombre" required
+                                                   placeholder="Ej: Samsung, Apple, etc.">
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="marcaDescripcion" class="form-label">Descripción</label>
+                                            <textarea class="form-control" id="marcaDescripcion" rows="3" 
+                                                      placeholder="Descripción de la marca"></textarea>
+                                        </div>
+                                        <div class="form-check form-switch mb-4">
+                                            <input class="form-check-input" type="checkbox" id="marcaActiva" checked>
+                                            <label class="form-check-label" for="marcaActiva">Marca activa</label>
+                                        </div>
+                                        <div class="d-grid">
+                                            <button type="button" class="btn btn-primary" onclick="guardarMarca()">
+                                                <i class="bi bi-save me-2"></i>Guardar Marca
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-body">
+                                    <h6 class="card-title fw-bold mb-3">
+                                        <i class="bi bi-list-check me-2"></i>Marcas Registradas
+                                        <span class="badge bg-primary ms-2" id="contadorMarcas">0</span>
+                                    </h6>
+                                    <div id="listaMarcas" style="max-height: 350px; overflow-y: auto; min-height: 200px;">
+                                        <!-- Las marcas se cargarán dinámicamente -->
+                                        <div class="text-center py-4">
+                                            <div class="spinner-border text-primary" role="status">
+                                                <span class="visually-hidden">Cargando marcas...</span>
+                                            </div>
+                                            <p class="mt-2 text-muted">Cargando marcas...</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.all.min.js"></script>
+    <script src="Assets/js/gestion_proveedores.js"></script>
+</body>
+</html>

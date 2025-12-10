@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Conductor</title>
+</head>
+<body>
+    <h1>Panel de Conductor</h1>
+    <div id="user-info">
+        <p id="welcome-message">Bienvenido, <span id="user-name"></span></p>
+        <p>Rol: <span id="user-role"></span></p>
+    </div>
+    
+    <div id="content">
+        <p>Este es el panel para conductores.</p>
+        <button id="directions-btn">Ver Rutas</button>
+    </div>
+    
+    <button id="logout-btn">Cerrar Sesión</button>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Obtener datos del usuario del localStorage
+            const usuario = JSON.parse(localStorage.getItem('usuario'));
+            
+            if (!usuario) {
+                window.location.href = 'index.html';
+                return;
+            }
+            
+            // Mostrar información del usuario
+            document.getElementById('user-name').textContent = `${usuario.nombre} ${usuario.apellido}`;
+            document.getElementById('user-role').textContent = usuario.rol;
+            
+            // Botón de direcciones
+            document.getElementById('directions-btn').addEventListener('click', function() {
+                alert('Funcionalidad de rutas para conductor');
+                // Aquí iría la lógica de rutas
+            });
+            
+            // Botón de cerrar sesión
+            document.getElementById('logout-btn').addEventListener('click', function() {
+                localStorage.removeItem('usuario');
+                localStorage.removeItem('token');
+                window.location.href = 'index.html';
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Flota - Panel Administrador</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.8/dist/sweetalert2.min.css">
+    <style>
+        :root {
+            --primary: #2563eb;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #06b6d4;
+            --gray-100: #f3f4f6;
+            --gray-200: #e5e7eb;
+            --gray-300: #d1d5db;
+            --gray-600: #4b5563;
+            --gray-800: #1f2937;
+        }
+        
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #2563eb, #1e40af);
+            color: white;
+            border-radius: 0 0 15px 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .card {
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            border: none;
+            transition: transform 0.2s;
+            margin-bottom: 20px;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .card-header {
+            border-radius: 10px 10px 0 0 !important;
+            font-weight: 600;
+        }
+        
+        .nav-tabs .nav-link {
+            border: none;
+            color: var(--gray-600);
+            font-weight: 500;
+            padding: 12px 20px;
+        }
+        
+        .nav-tabs .nav-link.active {
+            color: var(--primary);
+            border-bottom: 3px solid var(--primary);
+            background: transparent;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: var(--gray-600);
+        }
+        
+        input, select, button {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--gray-200);
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+        
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        
+        .btn-success {
+            background-color: var(--success);
+        }
+        
+        .btn-warning {
+            background-color: var(--warning);
+        }
+        
+        .btn-danger {
+            background-color: var(--danger);
+        }
+        
+        .btn-info {
+            background-color: var(--info);
+        }
+        
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 12px;
+            width: auto;
+        }
+        
+        pre {
+            background: var(--gray-100);
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            max-height: 500px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-family: 'Consolas', 'Monaco', monospace;
+        }
+        
+        .status {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            display: inline-block;
+        }
+        
+        .status-active {
+            background: #dcfce7;
+            color: #166534;
+        }
+        
+        .status-inactive {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        
+        .status-disponible {
+            background: #dcfce7;
+            color: #166534;
+        }
+        
+        .status-en-ruta {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        
+        .status-mantenimiento {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        
+        .alert {
+            padding: 12px 15px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .alert-success {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+        }
+        
+        .alert-error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+        
+        .vehicle-list {
+            margin-top: 20px;
+        }
+        
+        .vehicle-item {
+            padding: 15px;
+            border-bottom: 1px solid var(--gray-200);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background-color 0.2s;
+        }
+        
+        .vehicle-item:hover {
+            background-color: var(--gray-100);
+        }
+        
+        .vehicle-item:last-child {
+            border-bottom: none;
+        }
+        
+        .vehicle-info {
+            flex-grow: 1;
+        }
+        
+        .vehicle-main {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 5px;
+        }
+        
+        .vehicle-placa {
+            font-weight: 700;
+            font-size: 1.1rem;
+            color: var(--primary);
+        }
+        
+        .vehicle-details {
+            display: flex;
+            gap: 15px;
+            font-size: 0.9rem;
+            color: var(--gray-600);
+        }
+        
+        .vehicle-actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+        
+        .stat-label {
+            color: var(--gray-600);
+            font-size: 0.9rem;
+        }
+        
+        .icon {
+            width: 20px;
+            height: 20px;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .selected {
+            background-color: #dbeafe;
+            border-left: 4px solid #2563eb;
+        }
+        
+        .id-display {
+            background-color: #e0f2fe;
+            border-radius: 8px;
+            padding: 15px;
+            font-weight: 600;
+            color: #0369a1;
+        }
+        
+        .vehicle-icon, .driver-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 12px;
+        }
+        
+        .vehicle-icon {
+            background-color: #dbeafe;
+            color: #2563eb;
+        }
+        
+        .driver-icon {
+            background-color: #dcfce7;
+            color: #16a34a;
+        }
+        
+        .already-assigned {
+            opacity: 0.6;
+            background-color: #f3f4f6;
+        }
+        
+        .already-assigned::after {
+            content: " (Asignado)";
+            color: #ef4444;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- Encabezado -->
+        <div class="header p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h3 mb-1">Gestión de Flota</h1>
+                    <p class="mb-0">Administra tipos de vehículos, vehículos y asignaciones a conductores</p>
+                </div>
+                <a href="panel_ADMINISTRADOR.html" class="btn btn-light">Volver al Panel Principal</a>
+            </div>
+        </div>
+
+        <!-- Pestañas de navegación -->
+        <ul class="nav nav-tabs mb-4" id="myTab" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="tipos-tab" data-bs-toggle="tab" data-bs-target="#tipos" type="button" role="tab" aria-controls="tipos" aria-selected="true">Tipos de Vehículos</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="vehiculos-tab" data-bs-toggle="tab" data-bs-target="#vehiculos" type="button" role="tab" aria-controls="vehiculos" aria-selected="false">Vehículos</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="asignacion-tab" data-bs-toggle="tab" data-bs-target="#asignacion" type="button" role="tab" aria-controls="asignacion" aria-selected="false">Asignar Vehículo a Conductor</button>
+            </li>
+        </ul>
+
+        <!-- Contenido de las pestañas -->
+        <div class="tab-content" id="myTabContent">
+            <!-- Pestaña Tipos de Vehículos -->
+            <div class="tab-pane fade show active" id="tipos" role="tabpanel" aria-labelledby="tipos-tab">
+                <div class="row">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header bg-primary text-white">
+                                <h2 class="h4 mb-0">Gestión de Tipos de Vehículos</h2>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <!-- Crear Tipo de Vehículo -->
+                                    <div class="col-md-6 mb-4">
+                                        <div class="card">
+                                            <div class="card-header">Crear Tipo de Vehículo</div>
+                                            <div class="card-body">
+                                                <form id="createForm">
+                                                    <div class="form-group">
+                                                        <label for="nombre">Nombre:</label>
+                                                        <input type="text" id="nombre" required>
+                                                    </div>
+                                                    <div class="form-group">
+                                                        <label for="capacidadMaxKg">Capacidad Máxima (kg):</label>
+                                                        <input type="number" id="capacidadMaxKg" step="0.01" required>
+                                                    </div>
+                                                    <div class="form-group">
+                                                        <label for="consumoLitrosKm">Consumo (litros/km):</label>
+                                                        <input type="number" id="consumoLitrosKm" step="0.001" required>
+                                                    </div>
+                                                    <div class="form-group">
+                                                        <label for="velocidadPromedioKmh">Velocidad Promedio (km/h):</label>
+                                                        <input type="number" id="velocidadPromedioKmh" step="0.01">
+                                                    </div>
+                                                    <div class="form-group">
+                                                        <label for="activo">Activo:</label>
+                                                        <select id="activo">
+                                                            <option value="true">Sí</option>
+                                                            <option value="false">No</option>
+                                                        </select>
+                                                    </div>
+                                                    <button type="submit" class="btn btn-success">Crear Tipo de Vehículo</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Obtener por ID -->
+                                    <div class="col-md-6 mb-4">
+                                        <div class="card">
+                                            <div class="card-header">Obtener por ID</div>
+                                            <div class="card-body">
+                                                <form id="getByIdForm">
+                                                    <div class="form-group">
+                                                        <label for="vehicleId">ID del Vehículo:</label>
+                                                        <input type="number" id="vehicleId" required>
+                                                    </div>
+                                                    <button type="submit">Obtener por ID</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Actualizar Tipo de Vehículo -->
+                                    <div class="col-md-6 mb-4">
+                                        <div class="card">
+                                            <div class="card-header">Actualizar Tipo de Vehículo</div>
+                                            <div class="card-body">
+                                                <form id="updateForm">
+                                                    <div class="form-group">
+                                                        <label for="updateId">ID del Vehículo:</label>
+                                                        <input type="number" id="updateId" required>
+                                                    </div>
+                                                    <div class="form-group">
+                                                        <label for="updateNombre">Nombre:</label>
+                                                        <input type="text" id="updateNombre">
+                                                    </div>
+                                                    <div class="form-group">
+                                                        <label for="updateCapacidad">Capacidad Máxima (kg):</label>
+                                                        <input type="number" id="updateCapacidad" step="0.01">
+                                                    </div>
+                                                    <div class="form-group">
+                                                        <label for="updateConsumo">Consumo (litros/km):</label>
+                                                        <input type="number" id="updateConsumo" step="0.001">
+                                                    </div>
+                                                    <div class="form-group">
+                                                        <label for="updateVelocidad">Velocidad Promedio (km/h):</label>
+                                                        <input type="number" id="updateVelocidad" step="0.01">
+                                                    </div>
+                                                    <button type="submit" class="btn btn-warning">Actualizar</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Cambiar Estado -->
+                                    <div class="col-md-6 mb-4">
+                                        <div class="card">
+                                            <div class="card-header">Cambiar Estado</div>
+                                            <div class="card-body">
+                                                <form id="changeStatusForm">
+                                                    <div class="form-group">
+                                                        <label for="statusId">ID del Vehículo:</label>
+                                                        <input type="number" id="statusId" required>
+                                                    </div>
+                                                    <div class="form-group">
+                                                        <label for="status">Nuevo Estado:</label>
+                                                        <select id="status">
+                                                            <option value="true">Activar</option>
+                                                            <option value="false">Desactivar</option>
+                                                        </select>
+                                                    </div>
+                                                    <button type="submit" class="btn btn-danger">Cambiar Estado</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Listas de Vehículos -->
+                                <div class="row">
+                                    <div class="col-md-3 mb-3">
+                                        <div class="card">
+                                            <div class="card-header">Listar Todos</div>
+                                            <div class="card-body">
+                                                <button id="listAllBtn" class="btn btn-info w-100">Obtener Todos los Vehículos</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-md-3 mb-3">
+                                        <div class="card">
+                                            <div class="card-header">Listar Activos</div>
+                                            <div class="card-body">
+                                                <button id="listActiveBtn" class="btn btn-info w-100">Obtener Vehículos Activos</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-md-3 mb-3">
+                                        <div class="card">
+                                            <div class="card-header">Nombres (Activos)</div>
+                                            <div class="card-body">
+                                                <button id="listNamesBtn" class="btn btn-info w-100">Obtener Nombres Activos</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-md-3 mb-3">
+                                        <div class="card">
+                                            <div class="card-header">Nombres (Todos)</div>
+                                            <div class="card-body">
+                                                <button id="listAllNamesBtn" class="btn btn-info w-100">Obtener Todos los Nombres</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Resultados -->
+                                <div class="card mt-4">
+                                    <div class="card-header">Resultados</div>
+                                    <div class="card-body">
+                                        <div id="alertContainerTipos"></div>
+                                        <pre id="resultsTipos"></pre>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pestaña Vehículos -->
+            <div class="tab-pane fade" id="vehiculos" role="tabpanel" aria-labelledby="vehiculos-tab">
+                <div class="row">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header bg-primary text-white">
+                                <h2 class="h4 mb-0">Gestión de Vehículos</h2>
+                            </div>
+                            <div class="card-body">
+                                <div class="row mb-4">
+                                    <div class="col-12">
+                                        <div class="stats">
+                                            <div class="stat-card">
+                                                <div class="stat-value" id="totalVehiculos">0</div>
+                                                <div class="stat-label">Total Vehículos</div>
+                                            </div>
+                                            <div class="stat-card">
+                                                <div class="stat-value" id="vehiculosActivos">0</div>
+                                                <div class="stat-label">Vehículos Activos</div>
+                                            </div>
+                                            <div class="stat-card">
+                                                <div class="stat-value" id="vehiculosDisponibles">0</div>
+                                                <div class="stat-label">Disponibles</div>
+                                            </div>
+                                            <div class="stat-card">
+                                                <div class="stat-value" id="vehiculosEnRuta">0</div>
+                                                <div class="stat-label">En Ruta</div>
+                                            </div>
+                                            <div class="stat-card">
+                                                <div class="stat-value" id="vehiculosMantenimiento">0</div>
+                                                <div class="stat-label">En Mantenimiento</div>
+                                            </div>
+                                        </div>
+                                        <button id="refreshStats" class="btn btn-info">Actualizar Estadísticas</button>
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <!-- Crear Vehículo -->
+                                    <div class="col-md-6 mb-4">
+                                        <div class="card">
+                                            <div class="card-header">Registrar Nuevo Vehículo</div>
+                                            <div class="card-body">
+                                                <form id="createFormVehiculo">
+                                                    <div class="form-group">
+                                                        <label for="tipoVehiculoId">Tipo de Vehículo:</label>
+                                                        <select id="tipoVehiculoId" required>
+                                                            <option value="">Cargando tipos...</option>
+                                                        </select>
+                                                    </div>
+                                                    <div class="form-group">
+                                                        <label for="placa">Placa:</label>
+                                                        <input type="text" id="placa" required placeholder="Ej: ABC123">
+                                                    </div>
+                                                    <div class="form-group">
+                                                        <label for="marca">Marca:</label>
+                                                        <input type="text" id="marca" required placeholder="Ej: Toyota">
+                                                    </div>
+                                                    <div class="form-group">
+                                                        <label for="modelo">Modelo:</label>
+                                                        <input type="text" id="modelo" required placeholder="Ej: Corolla">
+                                                    </div>
+                                                    <div class="form-group">
+                                                        <label for="estado">Estado Operativo:</label>
+                                                        <select id="estado">
+                                                            <option value="DISPONIBLE">Disponible</option>
+                                                            <option value="EN_RUTA">En Ruta</option>
+                                                            <option value="MANTENIMIENTO">Mantenimiento</option>
+                                                        </select>
+                                                    </div>
+                                                    <div class="form-group">
+                                                        <label for="activo">Activo:</label>
+                                                        <select id="activo">
+                                                            <option value="true">Sí</option>
+                                                            <option value="false">No</option>
+                                                        </select>
+                                                    </div>
+                                                    <button type="submit" class="btn btn-success">Registrar Vehículo</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Buscar y Filtrar -->
+                                    <div class="col-md-6 mb-4">
+                                        <div class="card">
+                                            <div class="card-header">Buscar y Filtrar Vehículos</div>
+                                            <div class="card-body">
+                                                <form id="getByIdFormVehiculo" class="mb-3">
+                                                    <div class="form-group">
+                                                        <label for="vehicleIdVehiculo">ID del Vehículo:</label>
+                                                        <input type="number" id="vehicleIdVehiculo" required>
+                                                    </div>
+                                                    <button type="submit">Buscar por ID</button>
+                                                </form>
+
+                                                <form id="filterByTypeForm" class="mb-3">
+                                                    <div class="form-group">
+                                                        <label for="filterTipoVehiculoId">Tipo de Vehículo:</label>
+                                                        <select id="filterTipoVehiculoId">
+                                                            <option value="">Todos los tipos</option>
+                                                        </select>
+                                                    </div>
+                                                    <button type="submit" class="btn btn-info">Filtrar por Tipo</button>
+                                                </form>
+
+                                                <form id="filterByStatusForm" class="mb-3">
+                                                    <div class="form-group">
+                                                        <label for="filterEstado">Estado Operativo:</label>
+                                                        <select id="filterEstado">
+                                                            <option value="DISPONIBLE">Disponible</option>
+                                                            <option value="EN_RUTA">En Ruta</option>
+                                                            <option value="MANTENIMIENTO">Mantenimiento</option>
+                                                        </select>
+                                                    </div>
+                                                    <button type="submit" class="btn btn-info">Filtrar por Estado</button>
+                                                </form>
+
+                                                <div class="mt-3">
+                                                    <h6>Listas Predefinidas</h6>
+                                                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                                                        <button id="listAllBtnVehiculo" class="btn btn-info">Todos los Vehículos</button>
+                                                        <button id="listActiveBtnVehiculo" class="btn btn-info">Vehículos Activos</button>
+                                                        <button id="listActiveWithTypeBtn" class="btn btn-info">Activos con Tipo Activo</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Gestionar Vehículos -->
+                                    <div class="col-md-12">
+                                        <div class="card">
+                                            <div class="card-header">Gestionar Vehículos Existentes</div>
+                                            <div class="card-body">
+                                                <div class="row">
+                                                    <div class="col-md-4 mb-3">
+                                                        <form id="updateFormVehiculo">
+                                                            <h5>Actualizar Vehículo</h5>
+                                                            <div class="form-group">
+                                                                <label for="updateId">ID del Vehículo:</label>
+                                                                <input type="number" id="updateId" required>
+                                                            </div>
+                                                            <div class="form-group">
+                                                                <label for="updateTipoVehiculoId">Tipo de Vehículo:</label>
+                                                                <select id="updateTipoVehiculoId">
+                                                                    <option value="">No cambiar</option>
+                                                                </select>
+                                                            </div>
+                                                            <div class="form-group">
+                                                                <label for="updatePlaca">Placa:</label>
+                                                                <input type="text" id="updatePlaca" placeholder="Dejar vacío para no cambiar">
+                                                            </div>
+                                                            <div class="form-group">
+                                                                <label for="updateMarca">Marca:</label>
+                                                                <input type="text" id="updateMarca" placeholder="Dejar vacío para no cambiar">
+                                                            </div>
+                                                            <div class="form-group">
+                                                                <label for="updateModelo">Modelo:</label>
+                                                                <input type="text" id="updateModelo" placeholder="Dejar vacío para no cambiar">
+                                                            </div>
+                                                            <div class="form-group">
+                                                                <label for="updateEstado">Estado Operativo:</label>
+                                                                <select id="updateEstado">
+                                                                    <option value="">No cambiar</option>
+                                                                    <option value="DISPONIBLE">Disponible</option>
+                                                                    <option value="EN_RUTA">En Ruta</option>
+                                                                    <option value="MANTENIMIENTO">Mantenimiento</option>
+                                                                </select>
+                                                            </div>
+                                                            <button type="submit" class="btn btn-warning">Actualizar Vehículo</button>
+                                                        </form>
+                                                    </div>
+                                                    
+                                                    <div class="col-md-4 mb-3">
+                                                        <form id="changeStatusFormVehiculo">
+                                                            <h5>Cambiar Estado</h5>
+                                                            <div class="form-group">
+                                                                <label for="statusIdVehiculo">ID del Vehículo:</label>
+                                                                <input type="number" id="statusIdVehiculo" required>
+                                                            </div>
+                                                            <div class="form-group">
+                                                                <label for="statusVehiculo">Nuevo Estado:</label>
+                                                                <select id="statusVehiculo">
+                                                                    <option value="true">Activar</option>
+                                                                    <option value="false">Desactivar</option>
+                                                                </select>
+                                                            </div>
+                                                            <button type="submit" class="btn btn-warning">Cambiar Estado</button>
+                                                        </form>
+                                                    </div>
+                                                    
+                                                    <div class="col-md-4 mb-3">
+                                                        <form id="changeOperativeStatusForm">
+                                                            <h5>Cambiar Estado Operativo</h5>
+                                                            <div class="form-group">
+                                                                <label for="operativeStatusId">ID del Vehículo:</label>
+                                                                <input type="number" id="operativeStatusId" required>
+                                                            </div>
+                                                            <div class="form-group">
+                                                                <label for="operativeStatus">Nuevo Estado Operativo:</label>
+                                                                <select id="operativeStatus">
+                                                                    <option value="DISPONIBLE">Disponible</option>
+                                                                    <option value="EN_RUTA">En Ruta</option>
+                                                                    <option value="MANTENIMIENTO">Mantenimiento</option>
+                                                                </select>
+                                                            </div>
+                                                            <button type="submit" class="btn btn-warning">Cambiar Estado Operativo</button>
+                                                        </form>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Resultados -->
+                                <div class="card mt-4">
+                                    <div class="card-header">Resultados</div>
+                                    <div class="card-body">
+                                        <div id="alertContainerVehiculos"></div>
+                                        <div id="vehicleListContainer" class="vehicle-list"></div>
+                                        <pre id="resultsVehiculos"></pre>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pestaña Asignación -->
+            <div class="tab-pane fade" id="asignacion" role="tabpanel" aria-labelledby="asignacion-tab">
+                <div class="row">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header bg-primary text-white">
+                                <h2 class="h4 mb-0">Asignar Vehículo a Conductor</h2>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <!-- Panel de Vehículos -->
+                                    <div class="col-md-6 mb-4">
+                                        <div class="card h-100">
+                                            <div class="card-header bg-primary text-white d-flex align-items-center">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="bi bi-truck me-2" viewBox="0 0 16 16">
+                                                    <path d="M0 3.5A1.5 1.5 0 0 1 1.5 2h9A1.5 1.5 0 0 1 12 3.5V5h1.02a1.5 1.5 0 0 1 1.17.563l1.481 1.85a1.5 1.5 0 0 1 .329.938V10.5a1.5 1.5 0 0 1-1.5 1.5H14a2 2 0 1 1-4 0H5a2 2 0 1 1-3.998-.085A1.5 1.5 0 0 1 0 10.5v-7zm1.294 7.456A1.999 1.999 0 0 1 4.732 11h5.536a2.01 2.01 0 0 1 .732-.732V3.5a.5.5 0 0 0-.5-.5h-9a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .294.456zM12 10a2 2 0 0 1 1.732 1h.768a.5.5 0 0 0 .5-.5V8.35a.5.5 0 0 0-.11-.312l-1.48-1.85A.5.5 0 0 0 13.02 6H12v4zm-9 1a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm9 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/>
+                                                </svg>
+                                                Vehículos Disponibles
+                                            </div>
+                                            <div class="card-body p-0">
+                                                <div class="list-group list-group-flush" id="vehiclesList">
+                                                    <div class="text-center p-4">
+                                                        <div class="spinner-border text-primary" role="status">
+                                                            <span class="visually-hidden">Cargando...</span>
+                                                        </div>
+                                                        <p class="mt-2">Cargando vehículos...</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Panel de Conductores -->
+                                    <div class="col-md-6 mb-4">
+                                        <div class="card h-100">
+                                            <div class="card-header bg-success text-white d-flex align-items-center">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="bi bi-person-badge me-2" viewBox="0 0 16 16">
+                                                    <path d="M6.5 2a.5.5 0 0 0 0 1h3a.5.5 0 0 0 0-1h-3zM11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/>
+                                                    <path d="M4.5 0A2.5 2.5 0 0 0 2 2.5V14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V2.5A2.5 2.5 0 0 0 11.5 0h-7zM3 2.5A1.5 1.5 0 0 1 4.5 1h7A1.5 1.5 0 0 1 13 2.5v10.795a4.2 4.2 0 0 0-.776-.492C11.392 12.387 10.063 12 8 12s-3.392.387-4.224.803a4.2 4.2 0 0 0-.776.492V2.5z"/>
+                                                </svg>
+                                                Conductores Disponibles
+                                            </div>
+                                            <div class="card-body p-0">
+                                                <div class="list-group list-group-flush" id="driversList">
+                                                    <div class="text-center p-4">
+                                                        <div class="spinner-border text-success" role="status">
+                                                            <span class="visually-hidden">Cargando...</span>
+                                                        </div>
+                                                        <p class="mt-2">Cargando conductores...</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Panel de IDs Seleccionados -->
+                                <div class="row mt-2">
+                                    <div class="col-md-6 mb-3">
+                                        <div class="card">
+                                            <div class="card-body">
+                                                <h5 class="card-title">ID del Vehículo Seleccionado</h5>
+                                                <div class="id-display text-center" id="selectedVehicleId">
+                                                    ---
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <div class="card">
+                                            <div class="card-body">
+                                                <h5 class="card-title">ID del Conductor Seleccionado</h5>
+                                                <div class="id-display text-center" id="selectedDriverId">
+                                                    ---
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Formulario de Datos Adicionales -->
+                                <div class="card mt-4">
+                                    <div class="card-header">Información de Asignación</div>
+                                    <div class="card-body">
+                                        <form id="assignmentForm">
+                                            <div class="row">
+                                                <div class="col-md-6 mb-3">
+                                                    <label for="licencia" class="form-label">Licencia de Conducción *</label>
+                                                    <input type="text" class="form-control" id="licencia" name="licencia" required 
+                                                           placeholder="Ej: ABC123456" maxlength="20">
+                                                    <div class="form-text">Ingresa el número de licencia del conductor</div>
+                                                </div>
+                                                <div class="col-md-6 mb-3">
+                                                    <label for="estado" class="form-label">Estado del Conductor *</label>
+                                                    <select class="form-select" id="estado" name="estado" required>
+                                                        <option value="DISPONIBLE" selected>Disponible</option>
+                                                        <option value="EN_RUTA">En Ruta</option>
+                                                        <option value="DESCANSO">Descanso</option>
+                                                    </select>
+                                                </div>
+                                                <div class="col-md-6 mb-3">
+                                                    <label for="calificacion" class="form-label">Calificación Inicial</label>
+                                                    <input type="number" class="form-control" id="calificacion" name="calificacion" 
+                                                           min="0" max="5" step="0.01" value="5.00" required>
+                                                    <div class="form-text">Calificación inicial del conductor (0.00 - 5.00)</div>
+                                                </div>
+                                                <div class="col-md-6 mb-3">
+                                                    <label for="totalEntregas" class="form-label">Total de Entregas</label>
+                                                    <input type="number" class="form-control" id="totalEntregas" name="totalEntregas" 
+                                                           min="0" value="0" required>
+                                                    <div class="form-text">Número inicial de entregas realizadas</div>
+                                                </div>
+                                            </div>
+                                            
+                                            <!-- Botón de acción -->
+                                            <div class="text-center mt-4">
+                                                <button type="submit" class="btn btn-primary btn-lg" id="saveBtn">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="bi bi-check-circle me-2" viewBox="0 0 16 16">
+                                                        <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
+                                                        <path d="M10.97 4.97a.235.235 0 0 0-.02.022L7.477 9.417 5.384 7.323a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-1.071-1.05z"/>
+                                                    </svg>
+                                                    Guardar Asignación
+                                                </button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.8/dist/sweetalert2.all.min.js"></script>
+    <script src="Assets/js/gestion_flota.js"></script>
+</body>
+</html>
